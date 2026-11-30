@@ -227,28 +227,6 @@ const config = convict({
       env: 'SERVICE_AUTH_ALLOWED_SERVICES'
     }
   },
-  auth: {
-    token: {
-      doc: 'Bearer token for service-to-service authentication',
-      format: String,
-      default: '',
-      env: 'GRANTS_CONFIG_BROKER_AUTH_TOKEN',
-      sensitive: true
-    },
-    defaultSubject: {
-      doc: 'Default subject for an unknown service using bearer token authentication',
-      format: String,
-      default: 'grants-config-browser',
-      env: 'GRANTS_CONFIG_BROKER_AUTH_DEFAULT_SUBJECT'
-    },
-    encryptionKey: {
-      doc: 'Encryption key for decrypting bearer token',
-      format: String,
-      default: '',
-      env: 'GRANTS_CONFIG_BROKER_ENCRYPTION_KEY',
-      sensitive: true
-    }
-  },
   audit: {
     enabled: {
       doc: 'Publish audit events to the FCP Audit service SNS topic',

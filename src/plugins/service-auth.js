@@ -1,6 +1,5 @@
 import Jwt from '@hapi/jwt'
 import Boom from '@hapi/boom'
-import crypto from 'node:crypto'
 import { config } from '../config.js'
 import { getLogger } from '../common/helpers/logging/logger.js'
 
@@ -31,7 +30,7 @@ export const serviceAuth = {
             sub: false
           },
           validate: (artifacts) => {
-            logger.info('Falling back to JWT auth')
+            logger.info('Validating service JWT')
             const sub = artifacts.decoded.payload.sub
 
             if (!sub) {
@@ -73,13 +72,6 @@ export const serviceAuth = {
             throw Boom.unauthorized()
           }
 
-          if (validLegacyToken(authorizationHeader)) {
-            const serviceName = config.get('auth.defaultSubject')
-            return h.authenticated({
-              credentials: { authenticated: true, type: 'custom', serviceName }
-            })
-          }
-
           if (!config.get('serviceAuth.enabled')) {
             logger.info('jwt auth not enabled')
             throw Boom.unauthorized()
@@ -94,53 +86,6 @@ export const serviceAuth = {
       server.auth.strategy('service', 'service-custom')
       server.auth.default('service')
     }
-  }
-}
-
-const validLegacyToken = (authorizationHeader) => {
-  const encryptedToken = Buffer.from(
-    authorizationHeader.split(' ').pop(),
-    'base64'
-  ).toString('utf-8')
-  const actualToken = decryptLegacyToken(encryptedToken)
-  return actualToken === config.get('auth.token')
-}
-function decryptLegacyToken(encryptedToken) {
-  const encryptionKey = config.get('auth.encryptionKey')
-  if (!encryptionKey) {
-    return null
-  }
-
-  try {
-    const EXPECTED_TOKEN_PARTS = 3
-
-    const parts = encryptedToken.split(':')
-    if (parts.length !== EXPECTED_TOKEN_PARTS) {
-      throw new Error('Malformed encrypted token')
-    }
-
-    const [ivB64, authTagB64, encryptedData] = encryptedToken.split(':')
-    if (!ivB64 || !authTagB64 || !encryptedData) {
-      throw new Error('Invalid encrypted token format')
-    }
-
-    const iv = Buffer.from(ivB64, 'base64')
-    const authTag = Buffer.from(authTagB64, 'base64')
-    const key = crypto.scryptSync(encryptionKey, 'salt', 32)
-
-    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv)
-    decipher.setAuthTag(authTag)
-
-    let decrypted = decipher.update(encryptedData, 'base64', 'utf8')
-    decrypted += decipher.final('utf8')
-
-    return decrypted
-  } catch (error) {
-    logger.error(
-      error,
-      'LEGACY AUTH: token provided is not valid - will fall back to service auth if available'
-    )
-    return null
   }
 }
 
