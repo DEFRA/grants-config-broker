@@ -13,7 +13,12 @@ export const serviceAuth = {
     register: async (server) => {
       await server.register(Jwt)
 
-      if (config.get('serviceAuth.enabled')) {
+      const isLocalEnvironment = config.get('cdpEnvironment') === 'local'
+
+      // Deployed environments are expected to provide the CDP JWT config
+      // (issuer, JWKS). Locally there is none, so skip the strategy and bypass
+      // auth instead of failing to register @hapi/jwt.
+      if (!isLocalEnvironment) {
         const allowedServices = config
           .get('serviceAuth.allowedServices')
           .split(',')
@@ -58,8 +63,6 @@ export const serviceAuth = {
 
       server.auth.scheme('service-custom', () => ({
         authenticate: async (request, h) => {
-          const isLocalEnvironment = config.get('cdpEnvironment') === 'local'
-
           if (isLocalEnvironment) {
             return h.authenticated({
               credentials: { authenticated: true, serviceName: LOCAL_SUBJECT }
@@ -69,11 +72,6 @@ export const serviceAuth = {
           const authorizationHeader = request.headers.authorization
 
           if (!authorizationHeader?.startsWith('Bearer ')) {
-            throw Boom.unauthorized()
-          }
-
-          if (!config.get('serviceAuth.enabled')) {
-            logger.info('jwt auth not enabled')
             throw Boom.unauthorized()
           }
 

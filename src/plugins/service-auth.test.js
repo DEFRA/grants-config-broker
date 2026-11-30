@@ -16,7 +16,6 @@ vi.mock('../common/helpers/logging/logger.js', () => {
 describe('serviceAuth plugin', () => {
   let server
   const defaultConfigValues = {
-    'serviceAuth.enabled': true,
     'serviceAuth.allowedServices': '',
     'serviceAuth.jwksUri': 'http://jwks',
     'serviceAuth.audience': 'test-audience',
@@ -90,28 +89,41 @@ describe('serviceAuth plugin', () => {
     })
   })
 
-  describe('when JWT auth is disabled', () => {
-    it('should reject a bearer token', async () => {
+  describe('jwt strategy registration', () => {
+    const registerAgainstMock = async () => {
+      const strategy = vi.fn()
+      const mockServer = {
+        register: vi.fn(),
+        ext: vi.fn(),
+        auth: { strategy, scheme: vi.fn(), default: vi.fn() }
+      }
+      await serviceAuth.plugin.register(mockServer)
+      return strategy
+    }
+
+    it('should register the service-jwt strategy in a deployed environment', async () => {
+      const strategy = await registerAgainstMock()
+
+      expect(strategy).toHaveBeenCalledWith(
+        'service-jwt',
+        'jwt',
+        expect.anything()
+      )
+    })
+
+    it('should not register the service-jwt strategy locally', async () => {
       config.get.mockImplementation((key) => {
-        if (key === 'serviceAuth.enabled') return false
+        if (key === 'cdpEnvironment') return 'local'
         return defaultConfigValues[key] ?? null
       })
 
-      await server.register(serviceAuth)
-      server.route({
-        method: 'GET',
-        path: '/t',
-        handler: () => 'ok',
-        options: { auth: 'service' }
-      })
+      const strategy = await registerAgainstMock()
 
-      const res = await server.inject({
-        method: 'GET',
-        url: '/t',
-        headers: { authorization: 'Bearer some-token' }
-      })
-
-      expect(res.statusCode).toBe(StatusCodes.UNAUTHORIZED)
+      expect(strategy).not.toHaveBeenCalledWith(
+        'service-jwt',
+        'jwt',
+        expect.anything()
+      )
     })
   })
 
