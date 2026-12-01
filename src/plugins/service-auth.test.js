@@ -1,9 +1,8 @@
 import Hapi from '@hapi/hapi'
-import crypto from 'node:crypto'
 import { StatusCodes } from 'http-status-codes'
 import { serviceAuth } from './service-auth.js'
-import { getLogger } from '../common/helpers/logging/logger.js'
 import { config } from '../config.js'
+import { LOCAL_SUBJECT } from '../utils/constants.js'
 
 vi.mock('../config.js')
 
@@ -17,14 +16,11 @@ vi.mock('../common/helpers/logging/logger.js', () => {
 describe('serviceAuth plugin', () => {
   let server
   const defaultConfigValues = {
-    'serviceAuth.enabled': true,
     'serviceAuth.allowedServices': '',
     'serviceAuth.jwksUri': 'http://jwks',
     'serviceAuth.audience': 'test-audience',
     'serviceAuth.issuer': 'test-issuer',
     cdpEnvironment: 'prod',
-    'auth.token': 'test-token',
-    'auth.encryptionKey': 'test-encryption-key',
     log: {
       isEnabled: false,
       redact: [],
@@ -33,22 +29,6 @@ describe('serviceAuth plugin', () => {
     },
     serviceName: 'test',
     serviceVersion: '1.0.0'
-  }
-
-  // Derive the key once: scrypt is a deliberately slow KDF, so running it per
-  // encrypt() call dominated this file's runtime. The key is constant here.
-  const derivedKey = crypto.scryptSync(
-    defaultConfigValues['auth.encryptionKey'],
-    'salt',
-    32
-  )
-
-  const encrypt = (text) => {
-    const iv = crypto.randomBytes(12)
-    const cipher = crypto.createCipheriv('aes-256-gcm', derivedKey, iv)
-    let encrypted = cipher.update(text, 'utf8', 'base64')
-    encrypted += cipher.final('base64')
-    return `${iv.toString('base64')}:${cipher.getAuthTag().toString('base64')}:${encrypted}`
   }
 
   beforeEach(async () => {
@@ -87,7 +67,7 @@ describe('serviceAuth plugin', () => {
     })
   })
 
-  describe('legacy auth', () => {
+  describe('bearer header handling', () => {
     beforeEach(async () => {
       await server.register(serviceAuth)
       server.route({
@@ -96,19 +76,6 @@ describe('serviceAuth plugin', () => {
         handler: () => 'ok',
         options: { auth: 'service' }
       })
-    })
-
-    it('should authenticate with a valid legacy token', async () => {
-      const token = defaultConfigValues['auth.token']
-      const authHeader = `Bearer ${Buffer.from(encrypt(token)).toString('base64')}`
-
-      const res = await server.inject({
-        method: 'GET',
-        url: '/t',
-        headers: { authorization: authHeader }
-      })
-
-      expect(res.statusCode).toBe(StatusCodes.OK)
     })
 
     it('should fail with missing bearer prefix', async () => {
@@ -120,84 +87,43 @@ describe('serviceAuth plugin', () => {
 
       expect(res.statusCode).toBe(StatusCodes.UNAUTHORIZED)
     })
+  })
 
-    it('should log error for malformed token (missing parts)', async () => {
-      await server.inject({
-        method: 'GET',
-        url: '/t',
-        headers: {
-          authorization: `Bearer ${Buffer.from('a:b').toString('base64')}`
-        }
-      })
+  describe('jwt strategy registration', () => {
+    const registerAgainstMock = async () => {
+      const strategy = vi.fn()
+      const mockServer = {
+        register: vi.fn(),
+        ext: vi.fn(),
+        auth: { strategy, scheme: vi.fn(), default: vi.fn() }
+      }
+      await serviceAuth.plugin.register(mockServer)
+      return strategy
+    }
 
-      expect(getLogger().error).toHaveBeenCalled()
+    it('should register the service-jwt strategy in a deployed environment', async () => {
+      const strategy = await registerAgainstMock()
+
+      expect(strategy).toHaveBeenCalledWith(
+        'service-jwt',
+        'jwt',
+        expect.anything()
+      )
     })
 
-    it('should log error for invalid base64 encoding', async () => {
-      const res = await server.inject({
-        method: 'GET',
-        url: '/t',
-        headers: { authorization: 'Bearer !!!!' }
-      })
-      expect(res.statusCode).toBe(StatusCodes.UNAUTHORIZED)
-    })
-
-    it('should log error for invalid token parts format', async () => {
-      await server.inject({
-        method: 'GET',
-        url: '/t',
-        headers: {
-          authorization: `Bearer ${Buffer.from('a:b:').toString('base64')}`
-        }
-      })
-      expect(getLogger().error).toHaveBeenCalled()
-    })
-
-    it('should log error and fallback to JWT on decryption failure', async () => {
-      const res = await server.inject({
-        method: 'GET',
-        url: '/t',
-        headers: {
-          authorization: `Bearer ${Buffer.from('iv:tag:data').toString('base64')}`
-        }
-      })
-      expect(getLogger().error).toHaveBeenCalled()
-      expect(res.statusCode).toBe(StatusCodes.UNAUTHORIZED)
-    })
-
-    it('should fail when JWT fallback is disabled', async () => {
+    it('should not register the service-jwt strategy locally', async () => {
       config.get.mockImplementation((key) => {
-        if (key === 'serviceAuth.enabled') return false
+        if (key === 'cdpEnvironment') return 'local'
         return defaultConfigValues[key] ?? null
       })
 
-      const invalidLegacyHeader = `Bearer ${Buffer.from(encrypt('not-the-token')).toString('base64')}`
+      const strategy = await registerAgainstMock()
 
-      const res = await server.inject({
-        method: 'GET',
-        url: '/t',
-        headers: { authorization: invalidLegacyHeader }
-      })
-
-      expect(res.statusCode).toBe(StatusCodes.UNAUTHORIZED)
-    })
-
-    it('should fail with encryption key missing', async () => {
-      const token = defaultConfigValues['auth.token']
-      const authHeader = `Bearer ${Buffer.from(encrypt(token)).toString('base64')}`
-      config.get.mockImplementation((key) => {
-        if (key === 'auth.encryptionKey') return ''
-        if (key === 'serviceAuth.enabled') return false
-        return defaultConfigValues[key] ?? null
-      })
-
-      const res = await server.inject({
-        method: 'GET',
-        url: '/t',
-        headers: { authorization: authHeader }
-      })
-
-      expect(res.statusCode).toBe(StatusCodes.UNAUTHORIZED)
+      expect(strategy).not.toHaveBeenCalledWith(
+        'service-jwt',
+        'jwt',
+        expect.anything()
+      )
     })
   })
 
@@ -209,7 +135,7 @@ describe('serviceAuth plugin', () => {
         register: vi.fn(),
         ext: vi.fn(),
         auth: {
-          strategy: vi.fn((name, type, options) => {
+          strategy: vi.fn((name, _type, options) => {
             if (name === 'service-jwt') capturedValidate = options.validate
           }),
           scheme: vi.fn(),
@@ -253,127 +179,65 @@ describe('serviceAuth plugin', () => {
   })
 
   describe('subject-based access control', () => {
+    let preHandler
+    const h = { continue: Symbol('continue') }
+
+    const capturePreHandler = async () => {
+      const mockServer = {
+        register: vi.fn(),
+        ext: vi.fn((name, handler) => {
+          if (name === 'onPreHandler') preHandler = handler
+        }),
+        auth: {
+          strategy: vi.fn(),
+          scheme: vi.fn(),
+          default: vi.fn()
+        }
+      }
+      await serviceAuth.plugin.register(mockServer)
+    }
+
+    const requestFor = (serviceName, allowedSubjects) => ({
+      path: '/restricted',
+      route: {
+        settings: {
+          plugins: allowedSubjects
+            ? { 'service-auth': { allowedSubjects } }
+            : {}
+        }
+      },
+      auth: { credentials: { serviceName } }
+    })
+
     beforeEach(async () => {
-      await server.register(serviceAuth)
+      await capturePreHandler()
     })
 
     it('should allow access if serviceName is in allowedSubjects', async () => {
-      server.route({
-        method: 'GET',
-        path: '/restricted',
-        handler: () => 'ok',
-        options: {
-          auth: 'service',
-          plugins: {
-            'service-auth': {
-              allowedSubjects: ['grants-config-browser']
-            }
-          }
-        }
-      })
-
-      const token = defaultConfigValues['auth.token']
-      const authHeader = `Bearer ${Buffer.from(encrypt(token)).toString('base64')}`
-
-      config.get.mockImplementation((key) => {
-        if (key === 'auth.defaultSubject') return 'grants-config-browser'
-        return defaultConfigValues[key] ?? null
-      })
-
-      const res = await server.inject({
-        method: 'GET',
-        url: '/restricted',
-        headers: { authorization: authHeader }
-      })
-
-      expect(res.statusCode).toBe(StatusCodes.OK)
+      const result = preHandler(
+        requestFor('grants-config-browser', ['grants-config-browser']),
+        h
+      )
+      expect(result).toBe(h.continue)
     })
 
     it('should deny access if serviceName is not in allowedSubjects', async () => {
-      server.route({
-        method: 'GET',
-        path: '/restricted',
-        handler: () => 'ok',
-        options: {
-          auth: 'service',
-          plugins: {
-            'service-auth': {
-              allowedSubjects: ['grants-config-browser']
-            }
-          }
-        }
-      })
-
-      const token = defaultConfigValues['auth.token']
-      const authHeader = `Bearer ${Buffer.from(encrypt(token)).toString('base64')}`
-
-      config.get.mockImplementation((key) => {
-        if (key === 'auth.defaultSubject') return 'wrong-service'
-        return defaultConfigValues[key] ?? null
-      })
-
-      const res = await server.inject({
-        method: 'GET',
-        url: '/restricted',
-        headers: { authorization: authHeader }
-      })
-
-      expect(res.statusCode).toBe(StatusCodes.FORBIDDEN)
+      expect(() =>
+        preHandler(requestFor('wrong-service', ['grants-config-browser']), h)
+      ).toThrow()
     })
 
-    it('should not the local subject to the allowed subjects', async () => {
-      server.route({
-        method: 'GET',
-        path: '/restricted',
-        handler: () => 'ok',
-        options: {
-          auth: 'service',
-          plugins: {
-            'service-auth': { allowedSubjects: ['grants-config-browser'] }
-          }
-        }
-      })
-
-      config.get.mockImplementation((key) => {
-        if (key === 'cdpEnvironment') return 'local'
-        return defaultConfigValues[key] ?? null
-      })
-
-      await server.inject({ method: 'GET', url: '/restricted' })
-
-      const route = server.table().find((r) => r.path === '/restricted')
-      expect(route.settings.plugins['service-auth'].allowedSubjects).toEqual([
-        'grants-config-browser'
-      ])
+    it('should always allow the local subject', async () => {
+      const result = preHandler(
+        requestFor(LOCAL_SUBJECT, ['grants-config-browser']),
+        h
+      )
+      expect(result).toBe(h.continue)
     })
 
-    it('should pick up default local subject and allow request through for local call ', async () => {
-      server.route({
-        method: 'GET',
-        path: '/restricted',
-        handler: () => 'ok',
-        options: {
-          auth: 'service',
-          plugins: {
-            'service-auth': {
-              allowedSubjects: ['grants-config-browser']
-            }
-          }
-        }
-      })
-
-      config.get.mockImplementation((key) => {
-        if (key === 'cdpEnvironment') return 'local'
-        return defaultConfigValues[key] ?? null
-      })
-
-      const res = await server.inject({
-        method: 'GET',
-        url: '/restricted',
-        headers: {}
-      })
-
-      expect(res.statusCode).toBe(StatusCodes.OK)
+    it('should allow access when the route has no allowedSubjects', async () => {
+      const result = preHandler(requestFor('any-service'), h)
+      expect(result).toBe(h.continue)
     })
   })
 })

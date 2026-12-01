@@ -194,12 +194,6 @@ const config = convict({
     env: 'ENABLE_METRICS'
   },
   serviceAuth: {
-    enabled: {
-      doc: 'Enable service-to-service JWT authentication on all non-health routes',
-      format: Boolean,
-      default: false,
-      env: 'SERVICE_AUTH_ENABLED'
-    },
     jwksUri: {
       doc: 'JWKS endpoint URI for verifying service JWT tokens (CDP_JWT_JWKS_URI)',
       format: String,
@@ -225,28 +219,6 @@ const config = convict({
       format: String,
       default: '',
       env: 'SERVICE_AUTH_ALLOWED_SERVICES'
-    }
-  },
-  auth: {
-    token: {
-      doc: 'Bearer token for service-to-service authentication',
-      format: String,
-      default: '',
-      env: 'GRANTS_CONFIG_BROKER_AUTH_TOKEN',
-      sensitive: true
-    },
-    defaultSubject: {
-      doc: 'Default subject for an unknown service using bearer token authentication',
-      format: String,
-      default: 'grants-config-browser',
-      env: 'GRANTS_CONFIG_BROKER_AUTH_DEFAULT_SUBJECT'
-    },
-    encryptionKey: {
-      doc: 'Encryption key for decrypting bearer token',
-      format: String,
-      default: '',
-      env: 'GRANTS_CONFIG_BROKER_ENCRYPTION_KEY',
-      sensitive: true
     }
   },
   audit: {

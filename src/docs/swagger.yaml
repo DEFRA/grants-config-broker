@@ -21,7 +21,6 @@ paths:
       description: Returns the latest configuration version for a specified grant, with options to include draft versions and apply version constraints.
       security:
         - bearerAuth: []
-          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
         - name: grant
@@ -86,7 +85,6 @@ paths:
       description: Returns a specific version of the configuration for a given grant, identified by either a full version string or major, minor, and patch components.
       security:
         - bearerAuth: []
-          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
         - name: grant
@@ -150,7 +148,6 @@ paths:
       description: Returns a list of all configuration versions for a specified grant, with filtering options.
       security:
         - bearerAuth: []
-          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
         - name: grant
@@ -210,7 +207,6 @@ paths:
       description: Returns a list of all versions for all grants.
       security:
         - bearerAuth: []
-          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
         - name: draft
@@ -250,7 +246,6 @@ paths:
       description: Returns the history of changes for a specific version of a grant.
       security:
         - bearerAuth: []
-          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
         - name: grant
@@ -315,7 +310,6 @@ paths:
         **Restricted to:** `grants-config-browser`.
       security:
         - bearerAuth: []
-          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
       requestBody:
@@ -361,7 +355,6 @@ paths:
         **Restricted to:** `grants-config-browser`.
       security:
         - bearerAuth: []
-          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
       requestBody:
@@ -407,7 +400,6 @@ paths:
         **Restricted to:** `grants-config-browser`.
       security:
         - bearerAuth: []
-          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
       requestBody:
@@ -438,7 +430,6 @@ paths:
       description: Returns the basic details of a feature control, excluding its history.
       security:
         - bearerAuth: []
-          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
         - name: name
@@ -469,7 +460,6 @@ paths:
         **Restricted to:** `grants-config-browser`.
       security:
         - bearerAuth: []
-          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
         - name: name
@@ -503,7 +493,6 @@ paths:
         **Restricted to:** `grants-config-browser`, `grants-config-feature-controls`.
       security:
         - bearerAuth: []
-          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
       requestBody:
@@ -535,7 +524,6 @@ paths:
         **Restricted to:** `grants-config-browser`.
       security:
         - bearerAuth: []
-          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
       requestBody:
@@ -564,8 +552,7 @@ paths:
 
         **Restricted to:** `grants-config-browser`, `grants-config-feature-controls`.
       security:
-        - bearerAuth: [ ]
-          apiKey: [ ]
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
       requestBody:
@@ -592,7 +579,6 @@ paths:
       description: Returns a paginated list of feature controls with optional filtering by name, scope, or type.
       security:
         - bearerAuth: []
-          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
         - name: page
@@ -964,16 +950,9 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: Bearer <iv>:<authTag>:<encryptedData>
+      bearerFormat: JWT
       description: |
-        The API uses a Bearer token for authentication.
-        The token is an encrypted string in the format `iv:authTag:encryptedData`, which is then base64 encoded.
-        Example: `Bearer aXY6YXV0aFRhZzplbmNyeXB0ZWREYXRh` (base64 encoded value of `iv:authTag:encryptedData`).
-    apiKey:
-      type: apiKey
-      in: header
-      name: x-api-key
-      description: Dev API key for use on deployed environments
+        The API uses a service-to-service JWT Bearer token for authentication.
   parameters:
     cdpRequestId:
       name: x-cdp-request-id
@@ -984,7 +963,6 @@ components:
       description: A unique identifier for the request, used for tracing.
 security:
   - bearerAuth: []
-    apiKey: []
   - {} # Allows request without security to show headers in Scalar, though auth is usually required.
     # Note: Scalar might need these headers to be explicitly added to each operation or defined globally.
     # Since we want them "modifiable", we'll add them as parameters.
