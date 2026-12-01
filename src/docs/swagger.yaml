@@ -21,7 +21,6 @@ paths:
       description: Returns the latest configuration version for a specified grant, with options to include draft versions and apply version constraints.
       security:
         - bearerAuth: []
-          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
         - name: grant
