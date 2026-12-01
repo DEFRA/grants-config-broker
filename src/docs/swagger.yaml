@@ -564,8 +564,8 @@ paths:
 
         **Restricted to:** `grants-config-browser`, `grants-config-feature-controls`.
       security:
-        - bearerAuth: [ ]
-          apiKey: [ ]
+        - bearerAuth: []
+          apiKey: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
       requestBody:
@@ -964,11 +964,9 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: Bearer <iv>:<authTag>:<encryptedData>
+      bearerFormat: JWT
       description: |
-        The API uses a Bearer token for authentication.
-        The token is an encrypted string in the format `iv:authTag:encryptedData`, which is then base64 encoded.
-        Example: `Bearer aXY6YXV0aFRhZzplbmNyeXB0ZWREYXRh` (base64 encoded value of `iv:authTag:encryptedData`).
+        The API uses a service-to-service JWT Bearer token for authentication.
     apiKey:
       type: apiKey
       in: header
