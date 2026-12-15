@@ -51,6 +51,7 @@ describe('feature-control-handlers', () => {
   const mockDb = {}
   const mockH = {
     response: vi.fn().mockReturnThis(),
+    header: vi.fn().mockReturnThis(),
     code: vi.fn().mockReturnThis()
   }
 
@@ -619,6 +620,47 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
+    it('collapses the value to the default scope for a v1 (default) request', async () => {
+      const mockRequest = {
+        params: { name: 'SCOPED_FEATURE' },
+        headers: {},
+        db: mockDb
+      }
+      getFeatureControlByName.mockResolvedValue({
+        name: 'SCOPED_FEATURE',
+        value: { default: ['a'], 'grant.grasslands': ['a', 'b'] }
+      })
+
+      await getFeatureControlByNameHandler(mockRequest, mockH)
+
+      expect(mockH.response).toHaveBeenCalledWith({
+        name: 'SCOPED_FEATURE',
+        value: ['a']
+      })
+      expect(mockH.header).toHaveBeenCalledWith('Accept-Version', '1')
+    })
+
+    it('returns the full scope-map for an Accept-Version: 2 request', async () => {
+      const value = { default: ['a'], 'grant.grasslands': ['a', 'b'] }
+      const mockRequest = {
+        params: { name: 'SCOPED_FEATURE' },
+        headers: { 'accept-version': '2' },
+        db: mockDb
+      }
+      getFeatureControlByName.mockResolvedValue({
+        name: 'SCOPED_FEATURE',
+        value
+      })
+
+      await getFeatureControlByNameHandler(mockRequest, mockH)
+
+      expect(mockH.response).toHaveBeenCalledWith({
+        name: 'SCOPED_FEATURE',
+        value
+      })
+      expect(mockH.header).toHaveBeenCalledWith('Accept-Version', '2')
+    })
+
     it('should return not found if not found', async () => {
       const mockRequest = {
         params: { name: 'NOT_FOUND' },
@@ -671,6 +713,28 @@ describe('feature-control-handlers', () => {
       expect(mockH.response).toHaveBeenCalledWith(expectedResults)
       expect(mockH.code).toHaveBeenCalledWith(StatusCodes.OK)
       expect(result).toBe(mockH)
+    })
+
+    it('projects each item to the negotiated version (v1 default scope)', async () => {
+      const mockRequest = { query: {}, headers: {}, db: mockDb }
+      getFeatureControls.mockResolvedValue({
+        items: [
+          { name: 'A', value: { default: 1, 'grant.x': 2 } },
+          { name: 'B', value: { default: 'y' } }
+        ],
+        total: 2
+      })
+
+      await getFeatureControlsHandler(mockRequest, mockH)
+
+      expect(mockH.response).toHaveBeenCalledWith({
+        items: [
+          { name: 'A', value: 1 },
+          { name: 'B', value: 'y' }
+        ],
+        total: 2
+      })
+      expect(mockH.header).toHaveBeenCalledWith('Accept-Version', '1')
     })
   })
 })

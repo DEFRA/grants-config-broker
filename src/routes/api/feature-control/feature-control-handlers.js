@@ -16,6 +16,9 @@ import {
 } from './helpers.js'
 import { addOrUpdateFeatureControlDefinition } from '../../../service/feature-control-definition-processor.js'
 import { publishEvent } from '../../../common/helpers/audit/event-publisher.js'
+import { negotiateVersion, projectForVersion } from './version.js'
+
+const ACCEPT_VERSION_HEADER = 'accept-version'
 
 export const postAddFeatureControlHandler = async (req, h) => {
   const {
@@ -180,7 +183,11 @@ export const getFeatureControlByNameHandler = async (
   if (!featureControl) {
     return h.response().code(StatusCodes.NOT_FOUND)
   }
-  return h.response(featureControl).code(StatusCodes.OK)
+  const version = negotiateVersion(req.headers?.[ACCEPT_VERSION_HEADER])
+  return h
+    .response(projectForVersion(featureControl, version))
+    .header('Accept-Version', String(version))
+    .code(StatusCodes.OK)
 }
 
 export const getFeatureControlsHandler = async (req, h) => {
@@ -190,5 +197,10 @@ export const getFeatureControlsHandler = async (req, h) => {
     { page, pageSize, name, displayName, scope, type, owner, status },
     req.db
   )
-  return h.response(results).code(StatusCodes.OK)
+  const version = negotiateVersion(req.headers?.[ACCEPT_VERSION_HEADER])
+  const items = results.items.map((item) => projectForVersion(item, version))
+  return h
+    .response({ ...results, items })
+    .header('Accept-Version', String(version))
+    .code(StatusCodes.OK)
 }
