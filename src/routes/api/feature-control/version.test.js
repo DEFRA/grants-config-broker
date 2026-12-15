@@ -1,4 +1,4 @@
-import { negotiateVersion } from './version.js'
+import { negotiateVersion, projectForVersion } from './version.js'
 
 describe('feature-control version', () => {
   describe('negotiateVersion', () => {
@@ -27,6 +27,57 @@ describe('feature-control version', () => {
     it('honours a custom supported-version list', () => {
       expect(negotiateVersion('4', [2, 3])).toBe(3)
       expect(negotiateVersion('1', [2, 3])).toBe(2)
+    })
+  })
+
+  describe('projectForVersion', () => {
+    const scopeMapControl = {
+      name: 'EXAMPLE',
+      type: 'list-string',
+      scopes: ['grant.grasslands'],
+      value: { default: ['a'], 'grant.grasslands': ['a', 'b'] }
+    }
+
+    it('v1 collapses the value to the default scope', () => {
+      expect(projectForVersion(scopeMapControl, 1)).toEqual({
+        name: 'EXAMPLE',
+        type: 'list-string',
+        scopes: ['grant.grasslands'],
+        value: ['a']
+      })
+    })
+
+    it('v2 returns the full scope-map', () => {
+      expect(projectForVersion(scopeMapControl, 2)).toEqual(scopeMapControl)
+    })
+
+    it('v1 normalises a legacy scalar value to that scalar', () => {
+      const legacy = {
+        name: 'LEGACY',
+        type: 'boolean',
+        scopes: [],
+        value: true
+      }
+      expect(projectForVersion(legacy, 1)).toEqual(legacy)
+    })
+
+    it('v2 normalises a legacy scalar value into a scope-map', () => {
+      const legacy = {
+        name: 'LEGACY',
+        type: 'boolean',
+        scopes: [],
+        value: true
+      }
+      expect(projectForVersion(legacy, 2)).toEqual({
+        ...legacy,
+        value: { default: true }
+      })
+    })
+
+    it('does not mutate the input', () => {
+      const input = { name: 'X', value: { default: 1 } }
+      projectForVersion(input, 1)
+      expect(input.value).toEqual({ default: 1 })
     })
   })
 })
