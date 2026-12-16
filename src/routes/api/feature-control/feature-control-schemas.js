@@ -105,7 +105,13 @@ export const putUpdateFeatureControlValueSchema = Joi.object({
   name: Joi.string().uppercase().required(),
   value: Joi.any().required(),
   user: Joi.string().required(),
-  note: Joi.string().trim().required()
+  note: Joi.string().trim().required(),
+  scope: Joi.alternatives()
+    .try(
+      Joi.string().valid('default'),
+      Joi.string().lowercase().pattern(scopeKeyPattern)
+    )
+    .optional()
 })
 
 export const putUpdateFeatureControlStatusSchema = Joi.object({

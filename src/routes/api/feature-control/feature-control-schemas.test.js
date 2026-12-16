@@ -428,6 +428,30 @@ describe('feature-control-schemas', () => {
       expect(result.error).toBeUndefined()
       expect(result.value.name).toBe('LOWERCASE_NAME')
     })
+
+    it('validates a payload that targets a specific scope', () => {
+      const result = putUpdateFeatureControlValueSchema.validate({
+        ...validPayload,
+        scope: 'grant.woodland'
+      })
+      expect(result.error).toBeUndefined()
+    })
+
+    it('validates a payload that targets the default scope', () => {
+      const result = putUpdateFeatureControlValueSchema.validate({
+        ...validPayload,
+        scope: 'default'
+      })
+      expect(result.error).toBeUndefined()
+    })
+
+    it('fails for an invalid scope pattern', () => {
+      const result = putUpdateFeatureControlValueSchema.validate({
+        ...validPayload,
+        scope: 'nonsense'
+      })
+      expect(result.error).toBeDefined()
+    })
   })
 
   describe('putUpdateFeatureControlStatusSchema', () => {
