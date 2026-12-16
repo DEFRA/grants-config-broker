@@ -328,7 +328,7 @@ describe('feature-control-schemas', () => {
     })
 
     describe('initialValue scope-maps', () => {
-      it('should validate when an env value is a scope-map with a default scope', () => {
+      it('validates when an env value is a scope-map with a default scope', () => {
         const result = postAddFeatureControlSchema.validate({
           ...validPayload,
           type: 'boolean',
@@ -339,7 +339,7 @@ describe('feature-control-schemas', () => {
         expect(result.error).toBeUndefined()
       })
 
-      it('should validate a mix of scalar and scope-map env values', () => {
+      it('validates a mix of scalar and scope-map env values', () => {
         const result = postAddFeatureControlSchema.validate({
           ...validPayload,
           type: 'list-number',
@@ -351,7 +351,7 @@ describe('feature-control-schemas', () => {
         expect(result.error).toBeUndefined()
       })
 
-      it('should fail when a scope-map omits the default scope', () => {
+      it('fails when a scope-map omits the default scope', () => {
         const result = postAddFeatureControlSchema.validate({
           ...validPayload,
           type: 'boolean',
@@ -362,7 +362,7 @@ describe('feature-control-schemas', () => {
         expect(result.error).toBeDefined()
       })
 
-      it('should fail when a scope-map uses an invalid scope key', () => {
+      it('fails when a scope-map uses an invalid scope key', () => {
         const result = postAddFeatureControlSchema.validate({
           ...validPayload,
           type: 'boolean',
@@ -373,7 +373,7 @@ describe('feature-control-schemas', () => {
         expect(result.error).toBeDefined()
       })
 
-      it('should fail when a scope-map value has the wrong type', () => {
+      it('fails when a scope-map value has the wrong type', () => {
         const result = postAddFeatureControlSchema.validate({
           ...validPayload,
           type: 'list-number',
