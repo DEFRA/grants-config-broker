@@ -432,6 +432,7 @@ paths:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
+        - $ref: '#/components/parameters/acceptVersion'
         - name: name
           in: path
           required: true
@@ -441,6 +442,12 @@ paths:
       responses:
         '200':
           description: Successfully retrieved the feature control.
+          headers:
+            Accept-Version:
+              description: The response version actually served.
+              schema:
+                type: integer
+                enum: [1, 2]
           content:
             application/json:
               schema:
@@ -462,6 +469,7 @@ paths:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
+        - $ref: '#/components/parameters/acceptVersion'
         - name: name
           in: path
           required: true
@@ -471,6 +479,12 @@ paths:
       responses:
         '200':
           description: Successfully retrieved the detailed feature control.
+          headers:
+            Accept-Version:
+              description: The response version actually served.
+              schema:
+                type: integer
+                enum: [1, 2]
           content:
             application/json:
               schema:
@@ -519,7 +533,9 @@ paths:
     put:
       summary: Update a feature control value
       description: |
-        Updates the current value of a feature control for the current environment.
+        Updates the current value of a feature control for a single scope
+        (the `default` scope unless a `scope` is given); other scopes are
+        preserved.
 
         **Restricted to:** `grants-config-browser`.
       security:
@@ -581,6 +597,7 @@ paths:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/cdpRequestId'
+        - $ref: '#/components/parameters/acceptVersion'
         - name: page
           in: query
           required: false
@@ -637,6 +654,12 @@ paths:
       responses:
         '200':
           description: Successfully retrieved the list of feature controls.
+          headers:
+            Accept-Version:
+              description: The response version actually served (applies to each item's `value`).
+              schema:
+                type: integer
+                enum: [1, 2]
           content:
             application/json:
               schema:
@@ -666,7 +689,14 @@ components:
           type: string
           enum: [list-string, list-number, boolean, date, string, number]
         value:
-          $ref: '#/components/schemas/FeatureControlValue'
+          description: |
+            The feature value. Its shape depends on the negotiated response
+            version (see the `Accept-Version` parameter): a scalar for the
+            `default` scope under version 1, or the full scope-map under
+            version 2.
+          oneOf:
+            - $ref: '#/components/schemas/FeatureControlValue'
+            - $ref: '#/components/schemas/ScopeMapValue'
         scopes:
           type: array
           items:
@@ -718,6 +748,18 @@ components:
         - type: array
           items:
             type: number
+
+    ScopeMapValue:
+      type: object
+      description: |
+        A feature value keyed by scope. Always carries a `default` scope, which
+        is the fallback for any scope without its own entry. Additional keys are
+        scope identifiers (e.g. `grant.grasslands`, `service.config-browser`),
+        each mapped to a value of the control's type.
+      required:
+        - default
+      additionalProperties:
+        $ref: '#/components/schemas/FeatureControlValue'
 
     FeatureControlHistory:
       type: object
@@ -776,9 +818,16 @@ components:
           enum: [list-string, list-number, boolean, date, string, number]
         initialValue:
           type: object
-          description: Mapping of environment to initial value. Must contain 'default' or all of 'dev', 'test', 'ext-test', 'perf-test', 'prod'.
+          description: |
+            Mapping of environment to initial value. Must contain 'default' or
+            all of 'dev', 'test', 'ext-test', 'perf-test', 'prod'. Each
+            environment's value is either a bare value (shared across all
+            scopes) or a scope-map (`{ default, <scope>: … }`); a bare value is
+            stored under the `default` scope.
           additionalProperties:
-            $ref: '#/components/schemas/FeatureControlValue'
+            oneOf:
+              - $ref: '#/components/schemas/FeatureControlValue'
+              - $ref: '#/components/schemas/ScopeMapValue'
         scopes:
           type: array
           items:
@@ -822,6 +871,12 @@ components:
           type: string
         value:
           $ref: '#/components/schemas/FeatureControlValue'
+        scope:
+          type: string
+          description: |
+            The scope whose value to update (e.g. `grant.grasslands`, or the
+            literal `default`). Omit to update the `default` scope. Other scopes
+            are preserved. `value` is the new scalar/list for this scope only.
         user:
           type: string
         note:
@@ -961,6 +1016,24 @@ components:
       schema:
         type: string
       description: A unique identifier for the request, used for tracing.
+    acceptVersion:
+      name: Accept-Version
+      in: header
+      required: false
+      schema:
+        type: integer
+        enum: [1, 2]
+      description: |
+        Requested feature-control response version. The broker serves the
+        highest supported version that is less than or equal to the requested
+        one (a request above the latest is served the next version down); an
+        absent or non-numeric header defaults to version 1. The served version
+        is echoed in the `Accept-Version` response header.
+
+        - **1** (default): `value` is the scalar of the `default` scope — the
+          historical shape, for consumers that have not adopted per-scope
+          values.
+        - **2**: `value` is the full scope-map (`{ default, <scope>: … }`).
 security:
   - bearerAuth: []
   - {} # Allows request without security to show headers in Scalar, though auth is usually required.

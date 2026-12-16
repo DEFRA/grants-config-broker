@@ -64,6 +64,11 @@ components:
       name: FeatureControlUpdateMessage
       title: Feature Control Update Notification
       summary: Message sent when a feature control is added or its value is updated.
+      description: |
+        The payload (message body) is the value of the `default` scope, keeping
+        the message readable by consumers that do not use per-scope values. The
+        full scope-map is additionally carried as the `valuesByScope` message
+        attribute (a JSON string) for consumers that do.
       payload:
         $ref: '#/components/schemas/FeatureControlValue'
       headers:
@@ -147,6 +152,15 @@ components:
           type: string
           description: The user who updated the feature control.
           example: "aaron.carroll"
+        valuesByScope:
+          type: string
+          description: |
+            The full scope-map as a JSON string (`{ default, <scope>: … }`).
+            Optional — present on value and definition updates so per-scope
+            consumers can refresh every scope; absent-aware consumers fall back
+            to the `default` body. SNS attributes carry only strings, hence the
+            JSON encoding.
+          example: '{"default":true,"grant.woodland":false}'
       required:
         - name
         - scopes
