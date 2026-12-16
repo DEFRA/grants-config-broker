@@ -46,7 +46,7 @@ describe('Feature Control Definition Processor', () => {
       createdBy: 'user1'
     }
 
-    it('should store new feature control, emit notification and audit event, and return accepted', async () => {
+    it('stores new feature control, emit notification and audit event, and return accepted', async () => {
       getFeatureControlDetailedByName.mockResolvedValue(null)
 
       const result = await addOrUpdateFeatureControlDefinition(
@@ -107,7 +107,7 @@ describe('Feature Control Definition Processor', () => {
       expect(result).toBe(StatusCodes.ACCEPTED)
     })
 
-    it('should use default initial value if current environment is not present', async () => {
+    it('uses default initial value if current environment is not present', async () => {
       const payloadNoDev = {
         ...payload,
         initialValue: {
@@ -176,7 +176,7 @@ describe('Feature Control Definition Processor', () => {
       expect(result).toBe(StatusCodes.ACCEPTED)
     })
 
-    it('should update existing feature control definition if changed and return accepted', async () => {
+    it('updates existing feature control definition if changed and return accepted', async () => {
       const existing = {
         name: payload.name,
         type: payload.type,
@@ -274,7 +274,7 @@ describe('Feature Control Definition Processor', () => {
       expect(result).toBe(StatusCodes.ACCEPTED)
     })
 
-    it('should update existing feature control definition if only description changed and return accepted without emitting', async () => {
+    it('updates existing feature control definition if only description changed and return accepted without emitting', async () => {
       const existing = {
         name: payload.name,
         type: payload.type,
@@ -317,7 +317,7 @@ describe('Feature Control Definition Processor', () => {
       expect(result).toBe(StatusCodes.ACCEPTED)
     })
 
-    it('should return no content if existing feature control definition is unchanged', async () => {
+    it('returns no content if existing feature control definition is unchanged', async () => {
       const existing = {
         name: payload.name,
         type: payload.type,
@@ -346,7 +346,7 @@ describe('Feature Control Definition Processor', () => {
       expect(result).toBe(StatusCodes.NO_CONTENT)
     })
 
-    it('should return conflict if immutable field (type) is changed', async () => {
+    it('returns conflict if immutable field (type) is changed', async () => {
       const existing = {
         name: payload.name,
         type: 'different-type',
