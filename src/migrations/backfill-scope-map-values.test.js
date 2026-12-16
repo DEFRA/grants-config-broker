@@ -21,7 +21,10 @@ describe('backfillScopeMapValues', () => {
     const result = await backfillScopeMapValues(db, logger)
 
     expect(updates).toHaveLength(1)
-    expect(updates[0].filter).toEqual({ _id: 1 })
+    expect(updates[0].filter).toEqual({
+      _id: 1,
+      value: { $not: { $type: 'object' } }
+    })
     expect(updates[0].update.$set).toEqual({ value: { default: true } })
     expect(updates[0].update.$push.history).toEqual(
       expect.objectContaining({
@@ -62,7 +65,18 @@ describe('backfillScopeMapValues', () => {
     const result = await backfillScopeMapValues(db, logger)
 
     expect(updates).toHaveLength(1)
-    expect(updates[0].filter).toEqual({ _id: 1 })
+    expect(updates[0].filter).toEqual({
+      _id: 1,
+      value: { $not: { $type: 'object' } }
+    })
     expect(result).toEqual({ migrated: 1, skipped: 1 })
+  })
+
+  it('guards the update so a value already turned into a scope-map mid-run is not overwritten', async () => {
+    const { db, updates } = makeDb([{ _id: 1, name: 'A', value: 42 }])
+
+    await backfillScopeMapValues(db, logger)
+
+    expect(updates[0].filter.value).toEqual({ $not: { $type: 'object' } })
   })
 })

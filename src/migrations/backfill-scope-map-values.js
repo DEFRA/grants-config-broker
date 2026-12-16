@@ -26,8 +26,11 @@ export const backfillScopeMapValues = async (db, logger) => {
     }
 
     const value = toScopeMap(doc.value)
+    // Guard against the read-vs-write race: if a live per-scope write turned
+    // this document into a scope-map (a BSON object) between our read and this
+    // update, the filter no longer matches and we leave that write untouched.
     await collection.updateOne(
-      { _id: doc._id },
+      { _id: doc._id, value: { $not: { $type: 'object' } } },
       {
         $set: { value },
         $push: {
