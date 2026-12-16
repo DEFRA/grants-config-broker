@@ -1,6 +1,20 @@
-import { toScopeMap } from './scope-value.js'
+import { isScopeMap, toScopeMap } from './scope-value.js'
 
 describe('scope-value', () => {
+  describe('isScopeMap', () => {
+    it('is true for a plain object', () => {
+      expect(isScopeMap({ default: 1 })).toBe(true)
+    })
+
+    it('is false for scalars, lists, dates and null', () => {
+      expect(isScopeMap(false)).toBe(false)
+      expect(isScopeMap('x')).toBe(false)
+      expect(isScopeMap(['a'])).toBe(false)
+      expect(isScopeMap(new Date())).toBe(false)
+      expect(isScopeMap(null)).toBe(false)
+    })
+  })
+
   describe('toScopeMap', () => {
     it('wraps a boolean scalar under the default scope', () => {
       expect(toScopeMap(false)).toEqual({ default: false })

@@ -19,7 +19,13 @@ export const toScopeMap = (value) => {
   return { default: value }
 }
 
-const isScopeMap = (value) =>
+/**
+ * Whether a value is already a scope-map (a plain, non-array, non-Date object).
+ *
+ * @param {*} value
+ * @returns {boolean}
+ */
+export const isScopeMap = (value) =>
   value !== null &&
   typeof value === 'object' &&
   !Array.isArray(value) &&
