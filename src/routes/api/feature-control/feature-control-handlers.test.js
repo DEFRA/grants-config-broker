@@ -227,7 +227,7 @@ describe('feature-control-handlers', () => {
         {
           name: payload.name,
           user: payload.user,
-          value: payload.value,
+          value: { default: payload.value },
           note: payload.note,
           changeToValue: 'Value: removed: 4',
           notificationEmitted: true
@@ -256,6 +256,7 @@ describe('feature-control-handlers', () => {
           status: 'success',
           details: {
             value: payload.value,
+            scope: 'default',
             note: payload.note
           }
         },
@@ -264,6 +265,41 @@ describe('feature-control-handlers', () => {
       )
       expect(mockH.code).toHaveBeenCalledWith(StatusCodes.ACCEPTED)
       expect(result).toBe(mockH)
+    })
+
+    it('updates only the targeted scope and notifies with the default scope', async () => {
+      const existing = {
+        name: payload.name,
+        type: 'list-number',
+        scopes: ['grant.woodland'],
+        value: { default: [1, 2], 'grant.woodland': [1, 2, 3] }
+      }
+      getFeatureControlByName.mockResolvedValue(existing)
+      const scopedRequest = {
+        payload: { ...payload, value: [9], scope: 'grant.woodland' },
+        logger: mockLogger,
+        db: mockDb
+      }
+
+      await putUpdateFeatureControlValueHandler(scopedRequest, mockH)
+
+      expect(updateFeatureControlValue).toHaveBeenCalledWith(
+        expect.objectContaining({
+          value: { default: [1, 2], 'grant.woodland': [9] }
+        }),
+        mockDb
+      )
+      expect(notifyFeatureControlUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ value: [1, 2] }),
+        mockLogger
+      )
+      expect(publishEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: { value: [9], scope: 'grant.woodland', note: payload.note }
+        }),
+        payload.user,
+        mockLogger
+      )
     })
 
     it('returns not found if feature control does not exist', async () => {
@@ -435,7 +471,7 @@ describe('feature-control-handlers', () => {
         name: payload.name,
         status: FEATURE_CONTROLS_STATUS.WITHDRAWN,
         scopes: ['grant.woodland'],
-        value: [123],
+        value: { default: [123], 'grant.woodland': [1, 2, 3] },
         type: 'list-number'
       }
       getFeatureControlDetailedByName.mockResolvedValue(existing)
@@ -464,7 +500,7 @@ describe('feature-control-handlers', () => {
         {
           name: payload.name,
           scopes: existing.scopes,
-          value: existing.value,
+          value: [123], // default scope only — keeps the SNS body v1-compatible
           valueType: existing.type,
           updatedBy: payload.user
         },

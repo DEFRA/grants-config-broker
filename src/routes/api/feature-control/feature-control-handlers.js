@@ -17,6 +17,7 @@ import {
 import { addOrUpdateFeatureControlDefinition } from '../../../service/feature-control-definition-processor.js'
 import { publishEvent } from '../../../common/helpers/audit/event-publisher.js'
 import { negotiateVersion, projectForVersion } from './version.js'
+import { toScopeMap } from '../../../utils/scope-value.js'
 
 const ACCEPT_VERSION_HEADER = 'accept-version'
 
@@ -45,11 +46,11 @@ export const postAddFeatureControlHandler = async (req, h) => {
 
 export const putUpdateFeatureControlValueHandler = async (req, h) => {
   const {
-    payload: { name, value, user, note },
+    payload: { name, value, user, note, scope },
     logger
   } = req
 
-  let featureControl = await getFeatureControlByName(name, req.db)
+  const featureControl = await getFeatureControlByName(name, req.db)
   if (!featureControl) {
     return h.response().code(StatusCodes.NOT_FOUND)
   }
@@ -62,13 +63,24 @@ export const putUpdateFeatureControlValueHandler = async (req, h) => {
     return h.response().code(StatusCodes.BAD_REQUEST)
   }
 
+  const targetScope = scope ?? 'default'
+  const currentValue = toScopeMap(featureControl.value)
   const changeToValue = deriveChangeUpdatedValue(
-    featureControl.value,
+    currentValue[targetScope] ?? currentValue.default,
     value,
     featureControl.type
   )
-  featureControl = await updateFeatureControlValue(
-    { name, user, value, note, changeToValue, notificationEmitted: true },
+  const newValue = { ...currentValue, [targetScope]: value }
+
+  await updateFeatureControlValue(
+    {
+      name,
+      user,
+      value: newValue,
+      note,
+      changeToValue,
+      notificationEmitted: true
+    },
     req.db
   )
 
@@ -76,7 +88,7 @@ export const putUpdateFeatureControlValueHandler = async (req, h) => {
     {
       name,
       scopes: featureControl.scopes,
-      value,
+      value: newValue.default,
       valueType: featureControl.type,
       updatedBy: user
     },
@@ -94,6 +106,7 @@ export const putUpdateFeatureControlValueHandler = async (req, h) => {
     status: 'success',
     details: {
       value,
+      scope: targetScope,
       note
     }
   }
@@ -144,7 +157,7 @@ export const putUpdateFeatureControlStatusHandler = async (req, h) => {
       {
         name,
         scopes: featureControl.scopes,
-        value: featureControl.value,
+        value: toScopeMap(featureControl.value).default,
         valueType: featureControl.type,
         updatedBy: user
       },
