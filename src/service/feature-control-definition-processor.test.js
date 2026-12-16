@@ -78,6 +78,7 @@ describe('Feature Control Definition Processor', () => {
           name: payload.name,
           scopes: payload.scopes,
           value: [456], // notification body carries the default scope only
+          valuesByScope: { default: [456] },
           updatedBy: payload.createdBy,
           valueType: 'list-number'
         },
@@ -247,6 +248,7 @@ describe('Feature Control Definition Processor', () => {
           name: payload.name,
           scopes: payload.scopes,
           value: existing.value,
+          valuesByScope: { default: existing.value },
           updatedBy: payload.createdBy,
           valueType: payload.type
         },

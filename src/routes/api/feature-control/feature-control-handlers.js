@@ -89,6 +89,7 @@ export const putUpdateFeatureControlValueHandler = async (req, h) => {
       name,
       scopes: featureControl.scopes,
       value: newValue.default,
+      valuesByScope: newValue,
       valueType: featureControl.type,
       updatedBy: user
     },
@@ -153,11 +154,13 @@ export const putUpdateFeatureControlStatusHandler = async (req, h) => {
   )
 
   if (emitNotification) {
+    const valueMap = toScopeMap(featureControl.value)
     await notifyFeatureControlUpdate(
       {
         name,
         scopes: featureControl.scopes,
-        value: toScopeMap(featureControl.value).default,
+        value: valueMap.default,
+        valuesByScope: valueMap,
         valueType: featureControl.type,
         updatedBy: user
       },

@@ -239,6 +239,7 @@ describe('feature-control-handlers', () => {
           name: payload.name,
           scopes: ['list', 'of', 'scopes'],
           value: payload.value,
+          valuesByScope: { default: payload.value },
           updatedBy: payload.user,
           valueType: existing.type
         },
@@ -501,6 +502,7 @@ describe('feature-control-handlers', () => {
           name: payload.name,
           scopes: existing.scopes,
           value: [123], // default scope only — keeps the SNS body v1-compatible
+          valuesByScope: { default: [123], 'grant.woodland': [1, 2, 3] },
           valueType: existing.type,
           updatedBy: payload.user
         },

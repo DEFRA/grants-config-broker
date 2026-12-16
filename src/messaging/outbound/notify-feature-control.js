@@ -19,13 +19,21 @@ export const notifyFeatureControlUpdate = async (notifyDetails, logger) => {
       publishToTopic: featureControlTopicArn
     })
   }
-  const { value, ...rest } = notifyDetails
+  const { value, valuesByScope, ...rest } = notifyDetails
+
+  // The body stays the default-scope scalar for v1 consumers; the full
+  // scope-map rides along as a JSON string attribute for v2 consumers (SNS
+  // attributes support only strings and string arrays).
+  const attributes =
+    valuesByScope === undefined
+      ? rest
+      : { ...rest, valuesByScope: JSON.stringify(valuesByScope) }
 
   await publishFIFOMessage(
     value,
     notifyDetails.name,
     randomUUID(),
-    rest,
+    attributes,
     featureControlTopicArn
   )
 

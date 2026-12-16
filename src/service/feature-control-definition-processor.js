@@ -88,7 +88,7 @@ const handleExistingFeatureControl = async (existing, data, db, logger) => {
   await constructAndSendAuditEvent(updatedFeatureControl, logger)
 
   if (shouldEmit) {
-    await emitNotification(data, toScopeMap(existing.value).default, logger)
+    await emitNotification(data, toScopeMap(existing.value), logger)
   } else {
     logger.info(`Not emitting feature control ${name} `)
   }
@@ -142,18 +142,19 @@ const handleNewFeatureControl = async (data, db, logger) => {
 
   await storeFeatureControl(featureControl, db)
   await constructAndSendAuditEvent(featureControl, logger)
-  await emitNotification(data, value.default, logger)
+  await emitNotification(data, value, logger)
 
   return StatusCodes.ACCEPTED
 }
 
-const emitNotification = async (data, value, logger) => {
+const emitNotification = async (data, valueMap, logger) => {
   const { name, scopes, type, createdBy } = data
   await notifyFeatureControlUpdate(
     {
       name,
       scopes,
-      value,
+      value: valueMap.default,
+      valuesByScope: valueMap,
       valueType: type,
       updatedBy: createdBy
     },
