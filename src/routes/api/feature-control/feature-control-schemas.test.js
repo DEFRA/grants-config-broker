@@ -326,6 +326,64 @@ describe('feature-control-schemas', () => {
         expect(result.error).toBeDefined()
       })
     })
+
+    describe('initialValue scope-maps', () => {
+      it('should validate when an env value is a scope-map with a default scope', () => {
+        const result = postAddFeatureControlSchema.validate({
+          ...validPayload,
+          type: 'boolean',
+          initialValue: {
+            default: { default: false, 'grant.woodland': true }
+          }
+        })
+        expect(result.error).toBeUndefined()
+      })
+
+      it('should validate a mix of scalar and scope-map env values', () => {
+        const result = postAddFeatureControlSchema.validate({
+          ...validPayload,
+          type: 'list-number',
+          initialValue: {
+            default: [1, 2],
+            dev: { default: [1, 2], 'grant.woodland': [1, 2, 3] }
+          }
+        })
+        expect(result.error).toBeUndefined()
+      })
+
+      it('should fail when a scope-map omits the default scope', () => {
+        const result = postAddFeatureControlSchema.validate({
+          ...validPayload,
+          type: 'boolean',
+          initialValue: {
+            default: { 'grant.woodland': true }
+          }
+        })
+        expect(result.error).toBeDefined()
+      })
+
+      it('should fail when a scope-map uses an invalid scope key', () => {
+        const result = postAddFeatureControlSchema.validate({
+          ...validPayload,
+          type: 'boolean',
+          initialValue: {
+            default: { default: false, invalidScope: true }
+          }
+        })
+        expect(result.error).toBeDefined()
+      })
+
+      it('should fail when a scope-map value has the wrong type', () => {
+        const result = postAddFeatureControlSchema.validate({
+          ...validPayload,
+          type: 'list-number',
+          initialValue: {
+            default: { default: [1], 'grant.woodland': ['not-a-number'] }
+          }
+        })
+        expect(result.error).toBeDefined()
+      })
+    })
   })
 
   describe('putUpdateFeatureControlValueSchema', () => {

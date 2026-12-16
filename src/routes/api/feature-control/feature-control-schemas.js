@@ -14,15 +14,28 @@ const statusList = ['active', 'withdrawn', 'expired', 'removed']
 const mandatoryEnvironments = ['dev', 'test', 'perf-test', 'ext-test', 'prod']
 const allEnvironments = mandatoryEnvironments.concat(['local'])
 
-const getInitialValueSchema = (valueSchema) =>
-  Joi.object({
-    default: valueSchema,
-    local: valueSchema,
-    dev: valueSchema,
-    test: valueSchema,
-    'ext-test': valueSchema,
-    'perf-test': valueSchema,
-    prod: valueSchema
+const scopeKeyPattern = /^(grant|service|feature)\.[\w-]+$/
+
+// A per-environment value is either a bare value (shared across all scopes) or
+// a scope-map: an object keyed by scope that must carry a `default` scope.
+const getScopeMapSchema = (valueSchema) =>
+  Joi.object({ default: valueSchema.required() })
+    .pattern(Joi.string().pattern(scopeKeyPattern), valueSchema)
+    .unknown(false)
+
+const getEnvValueSchema = (valueSchema) =>
+  Joi.alternatives().try(getScopeMapSchema(valueSchema), valueSchema)
+
+const getInitialValueSchema = (valueSchema) => {
+  const envValueSchema = getEnvValueSchema(valueSchema)
+  return Joi.object({
+    default: envValueSchema,
+    local: envValueSchema,
+    dev: envValueSchema,
+    test: envValueSchema,
+    'ext-test': envValueSchema,
+    'perf-test': envValueSchema,
+    prod: envValueSchema
   })
     .custom((value, helpers) => {
       // short-circuit if default is present
@@ -52,6 +65,7 @@ const getInitialValueSchema = (valueSchema) =>
         '"initialValue" must contain either a "default" value or values for required environments. Missing: {{#missing}}'
     })
     .unknown(false)
+}
 
 export const postAddFeatureControlSchema = Joi.object({
   name: Joi.string().uppercase().required(),
@@ -61,12 +75,7 @@ export const postAddFeatureControlSchema = Joi.object({
     .required(),
   initialValue: Joi.any().required(),
   scopes: Joi.array()
-    .items(
-      Joi.string()
-        .lowercase()
-        .pattern(/^(grant|service|feature)\.[\w-]+$/)
-        .required()
-    )
+    .items(Joi.string().lowercase().pattern(scopeKeyPattern).required())
     .min(1)
     .required(),
   description: Joi.string().required(),
