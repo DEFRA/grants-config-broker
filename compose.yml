@@ -69,6 +69,22 @@ services:
       - ./compose:/home/node/config
       - ./package.json:/home/node/package.json
 
+  # One-shot seeder: once the broker is healthy, POST a handful of feature
+  # controls so the config-browser has something to show locally. Idempotent
+  # (re-POSTing an existing control is ignored), so it is safe on every `up`.
+  seed-feature-controls:
+    image: curlimages/curl:8.11.1
+    depends_on:
+      - grants-config-broker
+    environment:
+      BROKER_URL: http://grants-config-broker:3001
+    entrypoint: ['sh', '/seed-feature-controls.sh']
+    volumes:
+      - ./compose/seed-feature-controls.sh:/seed-feature-controls.sh:ro
+    restart: 'no'
+    networks:
+      - grants-framework
+
 ################################################################################
 
 volumes:

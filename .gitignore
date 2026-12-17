@@ -9,10 +9,11 @@ coverage
 .cache
 .eslintcache
 .env
-compose
+compose/*
 !compose/example-grant-with-auth@1.0.1/add_your_local_files_here
 !compose/other-grant@1.0.0/grants-ui/somefile.txt
 !compose/start-localstack.sh
+!compose/seed-feature-controls.sh
 !compose/aws.env
 !compose/release.yml
 AGENTS.local.md
