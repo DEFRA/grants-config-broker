@@ -1,10 +1,6 @@
-#!/usr/bin/env node
 // One-off migration: convert feature-control `value` scalars into the
 // scope-map shape `{ default: <value> }`. Idempotent — re-running skips
 // documents that are already scope-maps.
-//
-// Usage (from the repo root, with the broker's Mongo env vars set):
-//   node scripts/backfill-scope-map-values.js
 
 import { MongoClient } from 'mongodb'
 import { config } from '../src/config.js'
