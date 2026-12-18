@@ -51,6 +51,7 @@ describe('feature-control-handlers', () => {
   const mockDb = {}
   const mockH = {
     response: vi.fn().mockReturnThis(),
+    header: vi.fn().mockReturnThis(),
     code: vi.fn().mockReturnThis()
   }
 
@@ -79,7 +80,7 @@ describe('feature-control-handlers', () => {
       db: mockDb
     }
 
-    it('should return unprocessable entity if current env is not included in environments field', async () => {
+    it('returns unprocessable entity if current env is not included in environments field', async () => {
       const payloadWithEnvs = {
         ...payload,
         environments: ['perf-test']
@@ -100,7 +101,7 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should handle undefined roleRequired in definition update and return status code form addOrUpdate function', async () => {
+    it('handles undefined roleRequired in definition update and return status code form addOrUpdate function', async () => {
       addOrUpdateFeatureControlDefinition.mockResolvedValue(
         StatusCodes.ACCEPTED
       )
@@ -129,7 +130,7 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should handle specific roleRequired in definition update and return status code form addOrUpdate function', async () => {
+    it('handles specific roleRequired in definition update and return status code form addOrUpdate function', async () => {
       addOrUpdateFeatureControlDefinition.mockResolvedValue(
         StatusCodes.ACCEPTED
       )
@@ -164,7 +165,7 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should handle default roleRequired in definition update and return status code form addOrUpdate function', async () => {
+    it('handles default roleRequired in definition update and return status code form addOrUpdate function', async () => {
       addOrUpdateFeatureControlDefinition.mockResolvedValue(
         StatusCodes.ACCEPTED
       )
@@ -206,7 +207,7 @@ describe('feature-control-handlers', () => {
       db: mockDb
     }
 
-    it('should update feature control value and return accepted', async () => {
+    it('updates feature control value and return accepted', async () => {
       const existing = {
         name: payload.name,
         type: 'list-number',
@@ -226,7 +227,7 @@ describe('feature-control-handlers', () => {
         {
           name: payload.name,
           user: payload.user,
-          value: payload.value,
+          value: { default: payload.value },
           note: payload.note,
           changeToValue: 'Value: removed: 4',
           notificationEmitted: true
@@ -238,6 +239,7 @@ describe('feature-control-handlers', () => {
           name: payload.name,
           scopes: ['list', 'of', 'scopes'],
           value: payload.value,
+          valuesByScope: { default: payload.value },
           updatedBy: payload.user,
           valueType: existing.type
         },
@@ -255,6 +257,7 @@ describe('feature-control-handlers', () => {
           status: 'success',
           details: {
             value: payload.value,
+            scope: 'default',
             note: payload.note
           }
         },
@@ -265,7 +268,42 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should return not found if feature control does not exist', async () => {
+    it('updates only the targeted scope and notifies with the default scope', async () => {
+      const existing = {
+        name: payload.name,
+        type: 'list-number',
+        scopes: ['grant.woodland'],
+        value: { default: [1, 2], 'grant.woodland': [1, 2, 3] }
+      }
+      getFeatureControlByName.mockResolvedValue(existing)
+      const scopedRequest = {
+        payload: { ...payload, value: [9], scope: 'grant.woodland' },
+        logger: mockLogger,
+        db: mockDb
+      }
+
+      await putUpdateFeatureControlValueHandler(scopedRequest, mockH)
+
+      expect(updateFeatureControlValue).toHaveBeenCalledWith(
+        expect.objectContaining({
+          value: { default: [1, 2], 'grant.woodland': [9] }
+        }),
+        mockDb
+      )
+      expect(notifyFeatureControlUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ value: [1, 2] }),
+        mockLogger
+      )
+      expect(publishEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: { value: [9], scope: 'grant.woodland', note: payload.note }
+        }),
+        payload.user,
+        mockLogger
+      )
+    })
+
+    it('returns not found if feature control does not exist', async () => {
       getFeatureControlByName.mockResolvedValue(null)
 
       const result = await putUpdateFeatureControlValueHandler(
@@ -278,7 +316,31 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should return bad request if value does not match type (boolean case)', async () => {
+    it('returns bad request when the target scope is not declared for the control', async () => {
+      getFeatureControlByName.mockResolvedValue({
+        name: payload.name,
+        type: 'list-number',
+        scopes: ['grant.woodland'],
+        value: { default: [1, 2] }
+      })
+      const scopedRequest = {
+        payload: { ...payload, value: [9], scope: 'service.config-browser' },
+        logger: mockLogger,
+        db: mockDb
+      }
+
+      const result = await putUpdateFeatureControlValueHandler(
+        scopedRequest,
+        mockH
+      )
+
+      expect(updateFeatureControlValue).not.toHaveBeenCalled()
+      expect(notifyFeatureControlUpdate).not.toHaveBeenCalled()
+      expect(mockH.code).toHaveBeenCalledWith(StatusCodes.BAD_REQUEST)
+      expect(result).toBe(mockH)
+    })
+
+    it('returns bad request if value does not match type (boolean case)', async () => {
       const booleanPayload = {
         name: 'MY_SPECIAL_FEATURE',
         value: 'ho ho ho',
@@ -308,7 +370,7 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should return bad request if value does not match type (number case)', async () => {
+    it('returns bad request if value does not match type (number case)', async () => {
       const numberPayload = {
         ...payload,
         value: 'not-a-number'
@@ -331,7 +393,7 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should update feature control value for string type', async () => {
+    it('updates feature control value for string type', async () => {
       const stringPayload = {
         ...payload,
         value: 'a string'
@@ -368,7 +430,7 @@ describe('feature-control-handlers', () => {
       db: mockDb
     }
 
-    it('should update feature control status and return accepted', async () => {
+    it('updates feature control status and return accepted', async () => {
       const existing = {
         name: payload.name,
         status: FEATURE_CONTROLS_STATUS.ACTIVE
@@ -421,7 +483,7 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should emit notification when reactivating a feature control (status set to ACTIVE)', async () => {
+    it('emits notification when reactivating a feature control (status set to ACTIVE)', async () => {
       const activePayload = {
         ...payload,
         status: FEATURE_CONTROLS_STATUS.ACTIVE
@@ -434,7 +496,7 @@ describe('feature-control-handlers', () => {
         name: payload.name,
         status: FEATURE_CONTROLS_STATUS.WITHDRAWN,
         scopes: ['grant.woodland'],
-        value: [123],
+        value: { default: [123], 'grant.woodland': [1, 2, 3] },
         type: 'list-number'
       }
       getFeatureControlDetailedByName.mockResolvedValue(existing)
@@ -463,7 +525,8 @@ describe('feature-control-handlers', () => {
         {
           name: payload.name,
           scopes: existing.scopes,
-          value: existing.value,
+          value: [123], // default scope only — keeps the SNS body v1-compatible
+          valuesByScope: { default: [123], 'grant.woodland': [1, 2, 3] },
           valueType: existing.type,
           updatedBy: payload.user
         },
@@ -473,7 +536,7 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should NOT emit notification when status is set to something other than ACTIVE', async () => {
+    it('does not emit notification when status is set to something other than ACTIVE', async () => {
       const withdrawnPayload = {
         ...payload,
         status: FEATURE_CONTROLS_STATUS.WITHDRAWN
@@ -516,7 +579,7 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should return not found if feature control does not exist', async () => {
+    it('returns not found if feature control does not exist', async () => {
       getFeatureControlDetailedByName.mockResolvedValue(null)
 
       const result = await putUpdateFeatureControlStatusHandler(
@@ -529,7 +592,7 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should return unprocessable entity if feature control is already expired', async () => {
+    it('returns unprocessable entity if feature control is already expired', async () => {
       const existing = {
         name: payload.name,
         status: FEATURE_CONTROLS_STATUS.EXPIRED
@@ -552,7 +615,7 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should return unprocessable entity if feature control is already removed', async () => {
+    it('returns unprocessable entity if feature control is already removed', async () => {
       const existing = {
         name: payload.name,
         status: FEATURE_CONTROLS_STATUS.REMOVED
@@ -577,7 +640,7 @@ describe('feature-control-handlers', () => {
   })
 
   describe('getFeatureControlByNameHandler', () => {
-    it('should return feature control if found', async () => {
+    it('returns feature control if found', async () => {
       const mockRequest = {
         params: { name: 'TEST_FEATURE' },
         db: mockDb
@@ -596,7 +659,7 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should return detailed feature control if requested', async () => {
+    it('returns detailed feature control if requested', async () => {
       const mockRequest = {
         params: { name: 'TEST_FEATURE' },
         db: mockDb
@@ -619,7 +682,48 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should return not found if not found', async () => {
+    it('collapses the value to the default scope for a v1 (default) request', async () => {
+      const mockRequest = {
+        params: { name: 'SCOPED_FEATURE' },
+        headers: {},
+        db: mockDb
+      }
+      getFeatureControlByName.mockResolvedValue({
+        name: 'SCOPED_FEATURE',
+        value: { default: ['a'], 'grant.grasslands': ['a', 'b'] }
+      })
+
+      await getFeatureControlByNameHandler(mockRequest, mockH)
+
+      expect(mockH.response).toHaveBeenCalledWith({
+        name: 'SCOPED_FEATURE',
+        value: ['a']
+      })
+      expect(mockH.header).toHaveBeenCalledWith('Accept-Version', '1')
+    })
+
+    it('returns the full scope-map for an Accept-Version: 2 request', async () => {
+      const value = { default: ['a'], 'grant.grasslands': ['a', 'b'] }
+      const mockRequest = {
+        params: { name: 'SCOPED_FEATURE' },
+        headers: { 'accept-version': '2' },
+        db: mockDb
+      }
+      getFeatureControlByName.mockResolvedValue({
+        name: 'SCOPED_FEATURE',
+        value
+      })
+
+      await getFeatureControlByNameHandler(mockRequest, mockH)
+
+      expect(mockH.response).toHaveBeenCalledWith({
+        name: 'SCOPED_FEATURE',
+        value
+      })
+      expect(mockH.header).toHaveBeenCalledWith('Accept-Version', '2')
+    })
+
+    it('returns not found if not found', async () => {
       const mockRequest = {
         params: { name: 'NOT_FOUND' },
         db: mockDb
@@ -632,7 +736,7 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('should return not found when control exists but has a status of expired', async () => {
+    it('returns not found when control exists but has a status of expired', async () => {
       const mockRequest = {
         params: { name: 'EXPIRED_FEATURE' },
         db: mockDb
@@ -652,7 +756,7 @@ describe('feature-control-handlers', () => {
   })
 
   describe('getFeatureControlsHandler', () => {
-    it('should return paginated results', async () => {
+    it('returns paginated results', async () => {
       const query = {
         page: 1,
         pageSize: 10,
@@ -671,6 +775,28 @@ describe('feature-control-handlers', () => {
       expect(mockH.response).toHaveBeenCalledWith(expectedResults)
       expect(mockH.code).toHaveBeenCalledWith(StatusCodes.OK)
       expect(result).toBe(mockH)
+    })
+
+    it('projects each item to the negotiated version (v1 default scope)', async () => {
+      const mockRequest = { query: {}, headers: {}, db: mockDb }
+      getFeatureControls.mockResolvedValue({
+        items: [
+          { name: 'A', value: { default: 1, 'grant.x': 2 } },
+          { name: 'B', value: { default: 'y' } }
+        ],
+        total: 2
+      })
+
+      await getFeatureControlsHandler(mockRequest, mockH)
+
+      expect(mockH.response).toHaveBeenCalledWith({
+        items: [
+          { name: 'A', value: 1 },
+          { name: 'B', value: 'y' }
+        ],
+        total: 2
+      })
+      expect(mockH.header).toHaveBeenCalledWith('Accept-Version', '1')
     })
   })
 })

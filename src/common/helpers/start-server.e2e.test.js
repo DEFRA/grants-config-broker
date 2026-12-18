@@ -49,14 +49,14 @@ describe('#startServer', () => {
   })
 
   describe('When server starts', () => {
-    test('Should start up server as expected', async () => {
+    test('starts up the server as expected', async () => {
       server = await startServerImport.startServer()
 
       expect(createServerSpy).toHaveBeenCalled()
       expect(hapiServerSpy).toHaveBeenCalled()
     })
 
-    test('Should send out notifications if version deployed', async () => {
+    test('sends out notifications when a version is deployed', async () => {
       deployNewVersionSpy.mockResolvedValue([
         { grant: 'example-grant', version: '0.0.1' }
       ])
@@ -67,19 +67,25 @@ describe('#startServer', () => {
 
       expect(createServerSpy).toHaveBeenCalled()
       expect(hapiServerSpy).toHaveBeenCalled()
-      expect(notifySpy).toHaveBeenCalledWith(
-        {
-          grant: 'example-grant',
-          version: '0.0.1'
-        },
-        'system',
-        mockLogger
+      // The Hapi `start` event handler is fire-and-forget (core.js emits it
+      // without awaiting), so poll until the detached handler has notified.
+      await vi.waitFor(
+        () =>
+          expect(notifySpy).toHaveBeenCalledWith(
+            {
+              grant: 'example-grant',
+              version: '0.0.1'
+            },
+            'system',
+            mockLogger
+          ),
+        { timeout: 5000 }
       )
     })
   })
 
   describe('When server start fails', () => {
-    test('Should log failed startup message', async () => {
+    test('logs a failed startup message', async () => {
       createServerSpy.mockRejectedValue(new Error('Server failed to start'))
 
       await expect(startServerImport.startServer()).rejects.toThrow(

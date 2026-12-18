@@ -27,6 +27,7 @@ import {
   stopMessageSubscriber
 } from './messaging/inbound/input-message-queue-subscriber.js'
 import { createAliasesLookup } from './check-aliases.js'
+import { runStartupMigrations } from './common/helpers/run-startup-migrations.js'
 
 async function createServer() {
   Wreck.agents.https = https.globalAgent
@@ -84,8 +85,10 @@ async function createServer() {
   registerAsyncApiDocsRoute(server)
 
   server.events.on('start', async () => {
-    const { db } = server
+    const { db, locker } = server
     const logger = getLogger()
+
+    await runStartupMigrations(db, locker, logger)
 
     const aliasLookup = await createAliasesLookup(logger)
     server.method({

@@ -7,6 +7,7 @@ import {
 import { notifyFeatureControlUpdate } from '../messaging/outbound/notify-feature-control.js'
 import { deriveChangeUpdatedDefinition } from '../routes/api/feature-control/helpers.js'
 import { publishEvent } from '../common/helpers/audit/event-publisher.js'
+import { toScopeMap } from '../utils/scope-value.js'
 
 export const addOrUpdateFeatureControlDefinition = async (data, db, logger) => {
   const alreadyExistingFeatureControl = await getFeatureControlDetailedByName(
@@ -87,7 +88,7 @@ const handleExistingFeatureControl = async (existing, data, db, logger) => {
   await constructAndSendAuditEvent(updatedFeatureControl, logger)
 
   if (shouldEmit) {
-    await emitNotification(data, existing.value, logger)
+    await emitNotification(data, toScopeMap(existing.value), logger)
   } else {
     logger.info(`Not emitting feature control ${name} `)
   }
@@ -111,7 +112,7 @@ const handleNewFeatureControl = async (data, db, logger) => {
   } = data
 
   const createdDate = new Date()
-  const value = initialValue[currentEnv] ?? initialValue.default
+  const value = toScopeMap(initialValue[currentEnv] ?? initialValue.default)
 
   const featureControl = {
     name,
@@ -133,7 +134,7 @@ const handleNewFeatureControl = async (data, db, logger) => {
         setBy: createdBy,
         dateTime: createdDate,
         note: 'Initial value set',
-        changeToValue: `Value: ${value}`,
+        changeToValue: `Value: ${JSON.stringify(value)}`,
         notificationEmitted: true
       }
     ]
@@ -146,13 +147,14 @@ const handleNewFeatureControl = async (data, db, logger) => {
   return StatusCodes.ACCEPTED
 }
 
-const emitNotification = async (data, value, logger) => {
+const emitNotification = async (data, valueMap, logger) => {
   const { name, scopes, type, createdBy } = data
   await notifyFeatureControlUpdate(
     {
       name,
       scopes,
-      value,
+      value: valueMap.default,
+      valuesByScope: valueMap,
       valueType: type,
       updatedBy: createdBy
     },

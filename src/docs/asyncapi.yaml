@@ -64,6 +64,10 @@ components:
       name: FeatureControlUpdateMessage
       title: Feature Control Update Notification
       summary: Message sent when a feature control is added or its value is updated.
+      description: |
+        The payload (message body) is the value of the `default` scope. The
+        full scope-map is additionally carried as the `valuesByScope` message
+        attribute (a JSON string).
       payload:
         $ref: '#/components/schemas/FeatureControlValue'
       headers:
@@ -75,7 +79,7 @@ components:
       description: A list of S3 file paths that make up the configuration version.
       items:
         type: string
-        example: "example-grant/1.0.0/config.json"
+        example: 'example-grant/1.0.0/config.json'
 
     MessageAttributes:
       type: object
@@ -84,25 +88,25 @@ components:
         grant:
           type: string
           description: The name of the grant.
-          example: "example-grant"
+          example: 'example-grant'
         version:
           type: string
           description: The version string of the configuration.
-          example: "1.0.0"
+          example: '1.0.0'
         status:
           type: string
           enum: [draft, active]
           description: The status of the configuration version.
-          example: "active"
+          example: 'active'
         path:
           type: string
           description: The S3 bucket name where the files are stored.
-          example: "cdp-grants-config-broker-dev"
+          example: 'cdp-grants-config-broker-dev'
         isLatest:
           type: string
-          enum: ["true", "false"]
+          enum: ['true', 'false']
           description: Whether this version is the latest for the given grant and status.
-          example: "true"
+          example: 'true'
       required:
         - grant
         - version
@@ -131,22 +135,31 @@ components:
         name:
           type: string
           description: The name of the feature control.
-          example: "ENABLE_NEW_FEATURE"
+          example: 'ENABLE_NEW_FEATURE'
         scopes:
           type: array
           description: The scopes affected by this feature control.
           items:
             type: string
-          example: ["grant.woodland", "service.grants-ui", "feature.enablers"]
+          example: ['grant.woodland', 'service.grants-ui', 'feature.enablers']
         valueType:
           type: string
           enum: [string, number, boolean, list-string, list-number]
           description: The type of the value.
-          example: "boolean"
+          example: 'boolean'
         updatedBy:
           type: string
           description: The user who updated the feature control.
-          example: "aaron.carroll"
+          example: 'aaron.carroll'
+        valuesByScope:
+          type: string
+          description: |
+            The full scope-map as a JSON string (`{ default, <scope>: … }`).
+            Optional — present on value and definition updates so per-scope
+            consumers can refresh every scope; absent-aware consumers fall back
+            to the `default` body. SNS attributes carry only strings, hence the
+            JSON encoding.
+          example: '{"default":true,"grant.woodland":false}'
       required:
         - name
         - scopes

@@ -1,4 +1,5 @@
 import Joi from 'joi'
+import { isScopeMap } from '../../../utils/scope-value.js'
 
 export const typeMap = {
   'list-string': Joi.array().items(Joi.string()),
@@ -14,24 +15,59 @@ const statusList = ['active', 'withdrawn', 'expired', 'removed']
 const mandatoryEnvironments = ['dev', 'test', 'perf-test', 'ext-test', 'prod']
 const allEnvironments = mandatoryEnvironments.concat(['local'])
 
-const getInitialValueSchema = (valueSchema) =>
-  Joi.object({
-    default: valueSchema,
-    local: valueSchema,
-    dev: valueSchema,
-    test: valueSchema,
-    'ext-test': valueSchema,
-    'perf-test': valueSchema,
-    prod: valueSchema
+const scopeKeyPattern = /^(grant|service|feature)\.[\w-]+$/
+
+// A per-environment value is either a bare value (shared across all scopes) or
+// a scope-map: an object keyed by scope that must carry a `default` scope.
+const getScopeMapSchema = (valueSchema) =>
+  Joi.object({ default: valueSchema.required() })
+    .pattern(Joi.string().pattern(scopeKeyPattern), valueSchema)
+    .unknown(false)
+
+const getEnvValueSchema = (valueSchema) =>
+  Joi.alternatives().try(getScopeMapSchema(valueSchema), valueSchema)
+
+const getInitialValueSchema = (valueSchema) => {
+  const envValueSchema = getEnvValueSchema(valueSchema)
+  return Joi.object({
+    default: envValueSchema,
+    local: envValueSchema,
+    dev: envValueSchema,
+    test: envValueSchema,
+    'ext-test': envValueSchema,
+    'perf-test': envValueSchema,
+    prod: envValueSchema
   })
     .custom((value, helpers) => {
+      const { scopes, environments } = helpers.state.ancestors[0]
+
+      // a scope-map may only be keyed by `default` or a declared scope, so a
+      // wrong or mistyped scope is rejected rather than silently ignored.
+      const allowedScopes = new Set([
+        'default',
+        ...(scopes ?? []).map((scope) => String(scope).toLowerCase())
+      ])
+      for (const [env, envValue] of Object.entries(value)) {
+        if (!isScopeMap(envValue)) {
+          continue
+        }
+        const unknownScopes = Object.keys(envValue).filter(
+          (scope) => !allowedScopes.has(scope.toLowerCase())
+        )
+        if (unknownScopes.length) {
+          return helpers.error('initialValue.unknownScope', {
+            env,
+            scopes: unknownScopes.join(', ')
+          })
+        }
+      }
+
       // short-circuit if default is present
       if (value.default !== undefined) {
         return value
       }
 
       // check if required envs are present
-      const { environments } = helpers.state.ancestors[0]
       const requiredEnvs = environments?.length
         ? environments
         : mandatoryEnvironments
@@ -49,9 +85,12 @@ const getInitialValueSchema = (valueSchema) =>
     })
     .messages({
       'initialValue.defaultOrEnvironments':
-        '"initialValue" must contain either a "default" value or values for required environments. Missing: {{#missing}}'
+        '"initialValue" must contain either a "default" value or values for required environments. Missing: {{#missing}}',
+      'initialValue.unknownScope':
+        '"initialValue.{{#env}}" uses scope(s) not declared in "scopes": {{#scopes}}'
     })
     .unknown(false)
+}
 
 export const postAddFeatureControlSchema = Joi.object({
   name: Joi.string().uppercase().required(),
@@ -61,12 +100,7 @@ export const postAddFeatureControlSchema = Joi.object({
     .required(),
   initialValue: Joi.any().required(),
   scopes: Joi.array()
-    .items(
-      Joi.string()
-        .lowercase()
-        .pattern(/^(grant|service|feature)\.[\w-]+$/)
-        .required()
-    )
+    .items(Joi.string().lowercase().pattern(scopeKeyPattern).required())
     .min(1)
     .required(),
   description: Joi.string().required(),
@@ -96,7 +130,13 @@ export const putUpdateFeatureControlValueSchema = Joi.object({
   name: Joi.string().uppercase().required(),
   value: Joi.any().required(),
   user: Joi.string().required(),
-  note: Joi.string().trim().required()
+  note: Joi.string().trim().required(),
+  scope: Joi.alternatives()
+    .try(
+      Joi.string().valid('default'),
+      Joi.string().lowercase().pattern(scopeKeyPattern)
+    )
+    .optional()
 })
 
 export const putUpdateFeatureControlStatusSchema = Joi.object({

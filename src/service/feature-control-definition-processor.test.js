@@ -46,7 +46,7 @@ describe('Feature Control Definition Processor', () => {
       createdBy: 'user1'
     }
 
-    it('should store new feature control, emit notification and audit event, and return accepted', async () => {
+    it('stores new feature control, emit notification and audit event, and return accepted', async () => {
       getFeatureControlDetailedByName.mockResolvedValue(null)
 
       const result = await addOrUpdateFeatureControlDefinition(
@@ -64,7 +64,7 @@ describe('Feature Control Definition Processor', () => {
         expect.objectContaining({
           name: payload.name,
           type: payload.type,
-          value: [456], // Uses 'dev' from mocked config
+          value: { default: [456] }, // 'dev' scalar wrapped under the default scope
           scopes: payload.scopes,
           description: payload.description,
           owner: payload.owner,
@@ -77,7 +77,8 @@ describe('Feature Control Definition Processor', () => {
         {
           name: payload.name,
           scopes: payload.scopes,
-          value: [456],
+          value: [456], // notification body carries the default scope only
+          valuesByScope: { default: [456] },
           updatedBy: payload.createdBy,
           valueType: 'list-number'
         },
@@ -97,7 +98,7 @@ describe('Feature Control Definition Processor', () => {
           details: expect.objectContaining({
             name: payload.name,
             type: payload.type,
-            value: [456],
+            value: { default: [456] },
             scopes: payload.scopes
           })
         },
@@ -107,7 +108,7 @@ describe('Feature Control Definition Processor', () => {
       expect(result).toBe(StatusCodes.ACCEPTED)
     })
 
-    it('should use default initial value if current environment is not present', async () => {
+    it('uses default initial value if current environment is not present', async () => {
       const payloadNoDev = {
         ...payload,
         initialValue: {
@@ -134,7 +135,7 @@ describe('Feature Control Definition Processor', () => {
 
       expect(storeFeatureControl).toHaveBeenCalledWith(
         expect.objectContaining({
-          value: [123]
+          value: { default: [123] }
         }),
         mockDb
       )
@@ -144,7 +145,39 @@ describe('Feature Control Definition Processor', () => {
       expect(result).toBe(StatusCodes.ACCEPTED)
     })
 
-    it('should update existing feature control definition if changed and return accepted', async () => {
+    it('stores an env scope-map as the value and notifies with the default scope', async () => {
+      getFeatureControlDetailedByName.mockResolvedValue(null)
+      const scopedPayload = {
+        ...payload,
+        initialValue: {
+          dev: { default: [456], 'grant.woodland': [456, 789] }
+        }
+      }
+
+      const result = await addOrUpdateFeatureControlDefinition(
+        {
+          ...scopedPayload,
+          currentEnv: 'dev',
+          possibleRoleRequired: ['grant.view']
+        },
+        mockDb,
+        mockLogger
+      )
+
+      expect(storeFeatureControl).toHaveBeenCalledWith(
+        expect.objectContaining({
+          value: { default: [456], 'grant.woodland': [456, 789] }
+        }),
+        mockDb
+      )
+      expect(notifyFeatureControlUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ value: [456] }),
+        mockLogger
+      )
+      expect(result).toBe(StatusCodes.ACCEPTED)
+    })
+
+    it('updates existing feature control definition if changed and return accepted', async () => {
       const existing = {
         name: payload.name,
         type: payload.type,
@@ -215,6 +248,7 @@ describe('Feature Control Definition Processor', () => {
           name: payload.name,
           scopes: payload.scopes,
           value: existing.value,
+          valuesByScope: { default: existing.value },
           updatedBy: payload.createdBy,
           valueType: payload.type
         },
@@ -242,7 +276,7 @@ describe('Feature Control Definition Processor', () => {
       expect(result).toBe(StatusCodes.ACCEPTED)
     })
 
-    it('should update existing feature control definition if only description changed and return accepted without emitting', async () => {
+    it('updates existing feature control definition if only description changed and return accepted without emitting', async () => {
       const existing = {
         name: payload.name,
         type: payload.type,
@@ -285,7 +319,7 @@ describe('Feature Control Definition Processor', () => {
       expect(result).toBe(StatusCodes.ACCEPTED)
     })
 
-    it('should return no content if existing feature control definition is unchanged', async () => {
+    it('returns no content if existing feature control definition is unchanged', async () => {
       const existing = {
         name: payload.name,
         type: payload.type,
@@ -314,7 +348,7 @@ describe('Feature Control Definition Processor', () => {
       expect(result).toBe(StatusCodes.NO_CONTENT)
     })
 
-    it('should return conflict if immutable field (type) is changed', async () => {
+    it('returns conflict if immutable field (type) is changed', async () => {
       const existing = {
         name: payload.name,
         type: 'different-type',

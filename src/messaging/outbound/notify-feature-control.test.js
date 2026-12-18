@@ -43,7 +43,7 @@ describe('notify-feature-control', () => {
     vi.clearAllMocks()
   })
 
-  it('should setup client if not already setup', async () => {
+  it('sets up client if not already setup', async () => {
     isClientSetup.mockReturnValue(false)
     const notifyDetails = { name: 'TEST', value: true, other: 'attr' }
 
@@ -56,7 +56,7 @@ describe('notify-feature-control', () => {
     })
   })
 
-  it('should not setup client if already setup', async () => {
+  it('does not set up client if already setup', async () => {
     isClientSetup.mockReturnValue(true)
     const notifyDetails = { name: 'TEST', value: true }
 
@@ -65,7 +65,7 @@ describe('notify-feature-control', () => {
     expect(setupClient).not.toHaveBeenCalled()
   })
 
-  it('should publish FIFO message with value and attributes', async () => {
+  it('publishes FIFO message with value and attributes', async () => {
     isClientSetup.mockReturnValue(true)
     const notifyDetails = {
       name: 'TEST_FEATURE',
@@ -88,5 +88,32 @@ describe('notify-feature-control', () => {
       'arn:test:topic.fifo'
     )
     expect(metricsCounter).toHaveBeenCalledWith('notification_feature-control')
+  })
+
+  it('serialises valuesByScope into a string attribute', async () => {
+    isClientSetup.mockReturnValue(true)
+    const valuesByScope = { default: 'default-value', 'grant.x': 'x-value' }
+    const notifyDetails = {
+      name: 'TEST_FEATURE',
+      value: 'default-value',
+      valuesByScope,
+      scopes: ['grant.x'],
+      updatedBy: 'user1'
+    }
+
+    await notifyFeatureControlUpdate(notifyDetails, mockLogger)
+
+    expect(publishFIFOMessage).toHaveBeenCalledWith(
+      'default-value',
+      'TEST_FEATURE',
+      'test-uuid',
+      {
+        name: 'TEST_FEATURE',
+        scopes: ['grant.x'],
+        updatedBy: 'user1',
+        valuesByScope: JSON.stringify(valuesByScope)
+      },
+      'arn:test:topic.fifo'
+    )
   })
 })
