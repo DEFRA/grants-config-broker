@@ -383,6 +383,35 @@ describe('feature-control-schemas', () => {
         })
         expect(result.error).toBeDefined()
       })
+
+      it('fails when a scope-map key is not one of the declared scopes', () => {
+        const result = postAddFeatureControlSchema.validate({
+          ...validPayload,
+          type: 'boolean',
+          scopes: ['grant.woodland'],
+          initialValue: {
+            default: { default: false, 'service.config-browser': true }
+          }
+        })
+        expect(result.error).toBeDefined()
+        expect(result.error.message).toContain('service.config-browser')
+      })
+
+      it('validates when scope-map keys are all declared scopes', () => {
+        const result = postAddFeatureControlSchema.validate({
+          ...validPayload,
+          type: 'boolean',
+          scopes: ['grant.woodland', 'service.config-browser'],
+          initialValue: {
+            default: {
+              default: false,
+              'grant.woodland': true,
+              'service.config-browser': false
+            }
+          }
+        })
+        expect(result.error).toBeUndefined()
+      })
     })
   })
 

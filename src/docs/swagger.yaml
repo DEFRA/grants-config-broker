@@ -755,7 +755,9 @@ components:
         A feature value keyed by scope. Always carries a `default` scope, which
         is the fallback for any scope without its own entry. Additional keys are
         scope identifiers (e.g. `grant.grasslands`, `service.config-browser`),
-        each mapped to a value of the control's type.
+        each mapped to a value of the control's type. Every key other than
+        `default` must be one of the control's declared `scopes`; an undeclared
+        or mistyped scope is rejected.
       required:
         - default
       additionalProperties:
@@ -877,6 +879,8 @@ components:
             The scope whose value to update (e.g. `grant.grasslands`, or the
             literal `default`). Omit to update the `default` scope. Other scopes
             are preserved. `value` is the new scalar/list for this scope only.
+            Must be `default` or one of the control's declared `scopes`; any
+            other scope is rejected with 400.
         user:
           type: string
         note:

@@ -316,6 +316,30 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
+    it('returns bad request when the target scope is not declared for the control', async () => {
+      getFeatureControlByName.mockResolvedValue({
+        name: payload.name,
+        type: 'list-number',
+        scopes: ['grant.woodland'],
+        value: { default: [1, 2] }
+      })
+      const scopedRequest = {
+        payload: { ...payload, value: [9], scope: 'service.config-browser' },
+        logger: mockLogger,
+        db: mockDb
+      }
+
+      const result = await putUpdateFeatureControlValueHandler(
+        scopedRequest,
+        mockH
+      )
+
+      expect(updateFeatureControlValue).not.toHaveBeenCalled()
+      expect(notifyFeatureControlUpdate).not.toHaveBeenCalled()
+      expect(mockH.code).toHaveBeenCalledWith(StatusCodes.BAD_REQUEST)
+      expect(result).toBe(mockH)
+    })
+
     it('returns bad request if value does not match type (boolean case)', async () => {
       const booleanPayload = {
         name: 'MY_SPECIAL_FEATURE',

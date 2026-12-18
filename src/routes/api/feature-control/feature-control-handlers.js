@@ -64,6 +64,16 @@ export const putUpdateFeatureControlValueHandler = async (req, h) => {
   }
 
   const targetScope = scope ?? 'default'
+  if (
+    targetScope !== 'default' &&
+    !(featureControl.scopes ?? []).includes(targetScope)
+  ) {
+    logger.error(
+      `Scope "${targetScope}" is not declared for feature control ${name}`
+    )
+    return h.response().code(StatusCodes.BAD_REQUEST)
+  }
+
   const currentValue = toScopeMap(featureControl.value)
   const changeToValue = deriveChangeUpdatedValue(
     currentValue[targetScope] ?? currentValue.default,

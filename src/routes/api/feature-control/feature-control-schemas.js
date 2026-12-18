@@ -1,4 +1,5 @@
 import Joi from 'joi'
+import { isScopeMap } from '../../../utils/scope-value.js'
 
 export const typeMap = {
   'list-string': Joi.array().items(Joi.string()),
@@ -38,13 +39,35 @@ const getInitialValueSchema = (valueSchema) => {
     prod: envValueSchema
   })
     .custom((value, helpers) => {
+      const { scopes, environments } = helpers.state.ancestors[0]
+
+      // a scope-map may only be keyed by `default` or a declared scope, so a
+      // wrong or mistyped scope is rejected rather than silently ignored.
+      const allowedScopes = new Set([
+        'default',
+        ...(scopes ?? []).map((scope) => String(scope).toLowerCase())
+      ])
+      for (const [env, envValue] of Object.entries(value)) {
+        if (!isScopeMap(envValue)) {
+          continue
+        }
+        const unknownScopes = Object.keys(envValue).filter(
+          (scope) => !allowedScopes.has(scope.toLowerCase())
+        )
+        if (unknownScopes.length) {
+          return helpers.error('initialValue.unknownScope', {
+            env,
+            scopes: unknownScopes.join(', ')
+          })
+        }
+      }
+
       // short-circuit if default is present
       if (value.default !== undefined) {
         return value
       }
 
       // check if required envs are present
-      const { environments } = helpers.state.ancestors[0]
       const requiredEnvs = environments?.length
         ? environments
         : mandatoryEnvironments
@@ -62,7 +85,9 @@ const getInitialValueSchema = (valueSchema) => {
     })
     .messages({
       'initialValue.defaultOrEnvironments':
-        '"initialValue" must contain either a "default" value or values for required environments. Missing: {{#missing}}'
+        '"initialValue" must contain either a "default" value or values for required environments. Missing: {{#missing}}',
+      'initialValue.unknownScope':
+        '"initialValue.{{#env}}" uses scope(s) not declared in "scopes": {{#scopes}}'
     })
     .unknown(false)
 }
