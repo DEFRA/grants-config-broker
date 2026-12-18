@@ -1,5 +1,14 @@
 import Joi from 'joi'
-import { isScopeMap } from '../../../utils/scope-value.js'
+
+// This file is fetched verbatim and run standalone by the grants-config-feature-controls
+// CI validator, so it must depend only on `joi` — no imports from elsewhere in
+// the broker. `isScopeMap` is therefore inlined here rather than imported from
+// `src/utils/scope-value.js` (which holds the canonical copy for the broker).
+const isScopeMap = (value) =>
+  value !== null &&
+  typeof value === 'object' &&
+  !Array.isArray(value) &&
+  !(value instanceof Date)
 
 export const typeMap = {
   'list-string': Joi.array().items(Joi.string()),
