@@ -304,44 +304,57 @@ describe('feature-control-handlers', () => {
       )
     })
 
-    it('collapses every scope to the new value when scope is "all"', async () => {
-      const existing = {
-        name: payload.name,
-        type: 'list-number',
-        scopes: ['grant.woodland'],
-        value: { default: [1, 2], 'grant.woodland': [1, 2, 3] }
-      }
-      getFeatureControlByName.mockResolvedValue(existing)
-      const allRequest = {
-        payload: { ...payload, value: [9], scope: 'all' },
-        logger: mockLogger,
-        db: mockDb
-      }
+    describe('collapses every scope to the new value when scope is "all"', () => {
+      beforeEach(async () => {
+        const existing = {
+          name: payload.name,
+          type: 'list-number',
+          scopes: ['grant.woodland'],
+          value: { default: [1, 2], 'grant.woodland': [1, 2, 3] }
+        }
+        getFeatureControlByName.mockResolvedValue(existing)
+        const allRequest = {
+          payload: { ...payload, value: [9], scope: 'all' },
+          logger: mockLogger,
+          db: mockDb
+        }
 
-      await putUpdateFeatureControlValueHandler(allRequest, mockH)
+        await putUpdateFeatureControlValueHandler(allRequest, mockH)
+      })
 
-      expect(updateFeatureControlValue).toHaveBeenCalledWith(
-        expect.objectContaining({
-          value: { default: [9] },
-          changeToValue: 'Value (all scopes): set to 9'
-        }),
-        mockDb
-      )
-      expect(notifyFeatureControlUpdate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          value: [9],
-          valuesByScope: { default: [9] }
-        }),
-        mockLogger
-      )
-      expect(publishEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          details: { value: [9], scope: 'all', note: payload.note }
-        }),
-        payload.user,
-        mockLogger
-      )
-      expect(mockH.code).toHaveBeenCalledWith(StatusCodes.ACCEPTED)
+      it('stores a single-scope value with an "all scopes" change note', () => {
+        expect(updateFeatureControlValue).toHaveBeenCalledWith(
+          expect.objectContaining({
+            value: { default: [9] },
+            changeToValue: 'Value (all scopes): set to 9'
+          }),
+          mockDb
+        )
+      })
+
+      it('notifies with the collapsed value and scope map', () => {
+        expect(notifyFeatureControlUpdate).toHaveBeenCalledWith(
+          expect.objectContaining({
+            value: [9],
+            valuesByScope: { default: [9] }
+          }),
+          mockLogger
+        )
+      })
+
+      it('publishes an audit event recording the "all" scope', () => {
+        expect(publishEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            details: { value: [9], scope: 'all', note: payload.note }
+          }),
+          payload.user,
+          mockLogger
+        )
+      })
+
+      it('responds with accepted', () => {
+        expect(mockH.code).toHaveBeenCalledWith(StatusCodes.ACCEPTED)
+      })
     })
 
     it('returns not found if feature control does not exist', async () => {
