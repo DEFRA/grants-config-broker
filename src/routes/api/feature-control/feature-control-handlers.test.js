@@ -207,101 +207,132 @@ describe('feature-control-handlers', () => {
       db: mockDb
     }
 
-    it('updates feature control value and return accepted', async () => {
+    describe('updates feature control value and return accepted', () => {
       const existing = {
         name: payload.name,
         type: 'list-number',
         scopes: ['list', 'of', 'scopes'],
         value: [1, 2, 3, 4]
       }
-      getFeatureControlByName.mockResolvedValue(existing)
-      updateFeatureControlValue.mockResolvedValue(existing)
+      let result
 
-      const result = await putUpdateFeatureControlValueHandler(
-        mockRequest,
-        mockH
-      )
+      beforeEach(async () => {
+        getFeatureControlByName.mockResolvedValue(existing)
+        updateFeatureControlValue.mockResolvedValue(existing)
 
-      expect(getFeatureControlByName).toHaveBeenCalledWith(payload.name, mockDb)
-      expect(updateFeatureControlValue).toHaveBeenCalledWith(
-        {
-          name: payload.name,
-          user: payload.user,
-          value: { default: payload.value },
-          note: payload.note,
-          changeToValue: 'Value (default): removed: 4',
-          notificationEmitted: true
-        },
-        mockDb
-      )
-      expect(notifyFeatureControlUpdate).toHaveBeenCalledWith(
-        {
-          name: payload.name,
-          scopes: ['list', 'of', 'scopes'],
-          value: payload.value,
-          valuesByScope: { default: payload.value },
-          updatedBy: payload.user,
-          valueType: existing.type
-        },
-        mockLogger
-      )
-      expect(publishEvent).toHaveBeenCalledWith(
-        {
-          entities: [
-            {
-              entity: 'feature-control',
-              action: 'value-update',
-              entityid: payload.name
-            }
-          ],
-          status: 'success',
-          details: {
+        result = await putUpdateFeatureControlValueHandler(mockRequest, mockH)
+      })
+
+      it('looks up the feature control by name', () => {
+        expect(getFeatureControlByName).toHaveBeenCalledWith(
+          payload.name,
+          mockDb
+        )
+      })
+
+      it('stores the value wrapped in a default scope with a change note', () => {
+        expect(updateFeatureControlValue).toHaveBeenCalledWith(
+          {
+            name: payload.name,
+            user: payload.user,
+            value: { default: payload.value },
+            note: payload.note,
+            changeToValue: 'Value (default): removed: 4',
+            notificationEmitted: true
+          },
+          mockDb
+        )
+      })
+
+      it('notifies with the default scope value and scope map', () => {
+        expect(notifyFeatureControlUpdate).toHaveBeenCalledWith(
+          {
+            name: payload.name,
+            scopes: ['list', 'of', 'scopes'],
             value: payload.value,
-            scope: 'default',
-            note: payload.note
-          }
-        },
-        payload.user,
-        mockLogger
-      )
-      expect(mockH.code).toHaveBeenCalledWith(StatusCodes.ACCEPTED)
-      expect(result).toBe(mockH)
+            valuesByScope: { default: payload.value },
+            updatedBy: payload.user,
+            valueType: existing.type
+          },
+          mockLogger
+        )
+      })
+
+      it('publishes a value-update audit event', () => {
+        expect(publishEvent).toHaveBeenCalledWith(
+          {
+            entities: [
+              {
+                entity: 'feature-control',
+                action: 'value-update',
+                entityid: payload.name
+              }
+            ],
+            status: 'success',
+            details: {
+              value: payload.value,
+              scope: 'default',
+              note: payload.note
+            }
+          },
+          payload.user,
+          mockLogger
+        )
+      })
+
+      it('responds with accepted', () => {
+        expect(mockH.code).toHaveBeenCalledWith(StatusCodes.ACCEPTED)
+      })
+
+      it('returns the response toolkit', () => {
+        expect(result).toBe(mockH)
+      })
     })
 
-    it('updates only the targeted scope and notifies with the default scope', async () => {
-      const existing = {
-        name: payload.name,
-        type: 'list-number',
-        scopes: ['grant.woodland'],
-        value: { default: [1, 2], 'grant.woodland': [1, 2, 3] }
-      }
-      getFeatureControlByName.mockResolvedValue(existing)
-      const scopedRequest = {
-        payload: { ...payload, value: [9], scope: 'grant.woodland' },
-        logger: mockLogger,
-        db: mockDb
-      }
+    describe('updates only the targeted scope and notifies with the default scope', () => {
+      beforeEach(async () => {
+        const existing = {
+          name: payload.name,
+          type: 'list-number',
+          scopes: ['grant.woodland'],
+          value: { default: [1, 2], 'grant.woodland': [1, 2, 3] }
+        }
+        getFeatureControlByName.mockResolvedValue(existing)
+        const scopedRequest = {
+          payload: { ...payload, value: [9], scope: 'grant.woodland' },
+          logger: mockLogger,
+          db: mockDb
+        }
 
-      await putUpdateFeatureControlValueHandler(scopedRequest, mockH)
+        await putUpdateFeatureControlValueHandler(scopedRequest, mockH)
+      })
 
-      expect(updateFeatureControlValue).toHaveBeenCalledWith(
-        expect.objectContaining({
-          value: { default: [1, 2], 'grant.woodland': [9] },
-          changeToValue: 'Value (grant.woodland): added: 9, removed: 1,2,3'
-        }),
-        mockDb
-      )
-      expect(notifyFeatureControlUpdate).toHaveBeenCalledWith(
-        expect.objectContaining({ value: [1, 2] }),
-        mockLogger
-      )
-      expect(publishEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          details: { value: [9], scope: 'grant.woodland', note: payload.note }
-        }),
-        payload.user,
-        mockLogger
-      )
+      it('stores only the targeted scope with a scoped change note', () => {
+        expect(updateFeatureControlValue).toHaveBeenCalledWith(
+          expect.objectContaining({
+            value: { default: [1, 2], 'grant.woodland': [9] },
+            changeToValue: 'Value (grant.woodland): added: 9, removed: 1,2,3'
+          }),
+          mockDb
+        )
+      })
+
+      it('notifies with the default scope value', () => {
+        expect(notifyFeatureControlUpdate).toHaveBeenCalledWith(
+          expect.objectContaining({ value: [1, 2] }),
+          mockLogger
+        )
+      })
+
+      it('publishes an audit event recording the targeted scope', () => {
+        expect(publishEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            details: { value: [9], scope: 'grant.woodland', note: payload.note }
+          }),
+          payload.user,
+          mockLogger
+        )
+      })
     })
 
     describe('collapses every scope to the new value when scope is "all"', () => {
@@ -370,28 +401,40 @@ describe('feature-control-handlers', () => {
       expect(result).toBe(mockH)
     })
 
-    it('returns bad request when the target scope is not declared for the control', async () => {
-      getFeatureControlByName.mockResolvedValue({
-        name: payload.name,
-        type: 'list-number',
-        scopes: ['grant.woodland'],
-        value: { default: [1, 2] }
+    describe('returns bad request when the target scope is not declared for the control', () => {
+      let result
+
+      beforeEach(async () => {
+        getFeatureControlByName.mockResolvedValue({
+          name: payload.name,
+          type: 'list-number',
+          scopes: ['grant.woodland'],
+          value: { default: [1, 2] }
+        })
+        const scopedRequest = {
+          payload: { ...payload, value: [9], scope: 'service.config-browser' },
+          logger: mockLogger,
+          db: mockDb
+        }
+
+        result = await putUpdateFeatureControlValueHandler(scopedRequest, mockH)
       })
-      const scopedRequest = {
-        payload: { ...payload, value: [9], scope: 'service.config-browser' },
-        logger: mockLogger,
-        db: mockDb
-      }
 
-      const result = await putUpdateFeatureControlValueHandler(
-        scopedRequest,
-        mockH
-      )
+      it('does not store the value', () => {
+        expect(updateFeatureControlValue).not.toHaveBeenCalled()
+      })
 
-      expect(updateFeatureControlValue).not.toHaveBeenCalled()
-      expect(notifyFeatureControlUpdate).not.toHaveBeenCalled()
-      expect(mockH.code).toHaveBeenCalledWith(StatusCodes.BAD_REQUEST)
-      expect(result).toBe(mockH)
+      it('does not notify subscribers', () => {
+        expect(notifyFeatureControlUpdate).not.toHaveBeenCalled()
+      })
+
+      it('responds with bad request', () => {
+        expect(mockH.code).toHaveBeenCalledWith(StatusCodes.BAD_REQUEST)
+      })
+
+      it('returns the response toolkit', () => {
+        expect(result).toBe(mockH)
+      })
     })
 
     it('returns bad request if value does not match type (boolean case)', async () => {
