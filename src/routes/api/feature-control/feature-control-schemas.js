@@ -142,7 +142,7 @@ export const putUpdateFeatureControlValueSchema = Joi.object({
   note: Joi.string().trim().required(),
   scope: Joi.alternatives()
     .try(
-      Joi.string().valid('default'),
+      Joi.string().valid('default', 'all'),
       Joi.string().lowercase().pattern(scopeKeyPattern)
     )
     .optional()

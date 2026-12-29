@@ -879,8 +879,10 @@ components:
             The scope whose value to update (e.g. `grant.grasslands`, or the
             literal `default`). Omit to update the `default` scope. Other scopes
             are preserved. `value` is the new scalar/list for this scope only.
-            Must be `default` or one of the control's declared `scopes`; any
-            other scope is rejected with 400.
+            The literal `all` instead collapses the control to a single value:
+            every per-scope entry is discarded and `value` becomes the new
+            `default`. Must be `default`, `all`, or one of the control's declared
+            `scopes`; any other scope is rejected with 400.
         user:
           type: string
         note:
