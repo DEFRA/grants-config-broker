@@ -44,6 +44,20 @@ export const postAddFeatureControlHandler = async (req, h) => {
   return h.response().code(processDataResponseCode)
 }
 
+const validateAgainstSchema = (featureControl, value) => {
+  const schema = typeMap[featureControl.type]
+  const { error } = schema.validate(value)
+  return error
+}
+
+const isNotAvailableScope = (featureControl, targetScope) => {
+  return (
+    targetScope !== 'default' &&
+    targetScope !== 'all' &&
+    !(featureControl.scopes ?? []).includes(targetScope)
+  )
+}
+
 export const putUpdateFeatureControlValueHandler = async (req, h) => {
   const {
     payload: { name, value, user, note, scope },
@@ -55,20 +69,14 @@ export const putUpdateFeatureControlValueHandler = async (req, h) => {
     return h.response().code(StatusCodes.NOT_FOUND)
   }
 
-  //validate incoming value against the type using joi schema
-  const schema = typeMap[featureControl.type]
-  const { error } = schema.validate(value)
+  const error = validateAgainstSchema(featureControl, value)
   if (error) {
     logger.error(`Invalid value for feature control ${name}: ${error.message}`)
     return h.response().code(StatusCodes.BAD_REQUEST)
   }
 
   const targetScope = scope ?? 'default'
-  if (
-    targetScope !== 'default' &&
-    targetScope !== 'all' &&
-    !(featureControl.scopes ?? []).includes(targetScope)
-  ) {
+  if (isNotAvailableScope(featureControl, targetScope)) {
     logger.error(
       `Scope "${targetScope}" is not declared for feature control ${name}`
     )
