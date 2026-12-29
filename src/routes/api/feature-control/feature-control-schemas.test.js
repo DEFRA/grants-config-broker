@@ -474,6 +474,14 @@ describe('feature-control-schemas', () => {
       expect(result.error).toBeUndefined()
     })
 
+    it('validates a payload that targets all scopes', () => {
+      const result = putUpdateFeatureControlValueSchema.validate({
+        ...validPayload,
+        scope: 'all'
+      })
+      expect(result.error).toBeUndefined()
+    })
+
     it('fails for an invalid scope pattern', () => {
       const result = putUpdateFeatureControlValueSchema.validate({
         ...validPayload,

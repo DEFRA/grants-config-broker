@@ -66,6 +66,7 @@ export const putUpdateFeatureControlValueHandler = async (req, h) => {
   const targetScope = scope ?? 'default'
   if (
     targetScope !== 'default' &&
+    targetScope !== 'all' &&
     !(featureControl.scopes ?? []).includes(targetScope)
   ) {
     logger.error(
@@ -76,11 +77,18 @@ export const putUpdateFeatureControlValueHandler = async (req, h) => {
 
   const currentValue = toScopeMap(featureControl.value)
   const changeToValue = deriveChangeUpdatedValue(
-    currentValue[targetScope] ?? currentValue.default,
+    targetScope === 'all'
+      ? currentValue.default
+      : (currentValue[targetScope] ?? currentValue.default),
     value,
     featureControl.type
   )
-  const newValue = { ...currentValue, [targetScope]: value }
+  // 'all' collapses every scope to the single value; any other scope merges
+  // into the existing map.
+  const newValue =
+    targetScope === 'all'
+      ? toScopeMap(value)
+      : { ...currentValue, [targetScope]: value }
 
   await updateFeatureControlValue(
     {
