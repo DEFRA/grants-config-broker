@@ -77,11 +77,10 @@ export const putUpdateFeatureControlValueHandler = async (req, h) => {
 
   const currentValue = toScopeMap(featureControl.value)
   const changeToValue = deriveChangeUpdatedValue(
-    targetScope === 'all'
-      ? currentValue.default
-      : (currentValue[targetScope] ?? currentValue.default),
+    currentValue[targetScope] ?? currentValue.default,
     value,
-    featureControl.type
+    featureControl.type,
+    targetScope
   )
   // 'all' collapses every scope to the single value; any other scope merges
   // into the existing map.

@@ -229,7 +229,7 @@ describe('feature-control-handlers', () => {
           user: payload.user,
           value: { default: payload.value },
           note: payload.note,
-          changeToValue: 'Value: removed: 4',
+          changeToValue: 'Value (default): removed: 4',
           notificationEmitted: true
         },
         mockDb
@@ -286,7 +286,8 @@ describe('feature-control-handlers', () => {
 
       expect(updateFeatureControlValue).toHaveBeenCalledWith(
         expect.objectContaining({
-          value: { default: [1, 2], 'grant.woodland': [9] }
+          value: { default: [1, 2], 'grant.woodland': [9] },
+          changeToValue: 'Value (grant.woodland): added: 9, removed: 1,2,3'
         }),
         mockDb
       )
@@ -320,7 +321,10 @@ describe('feature-control-handlers', () => {
       await putUpdateFeatureControlValueHandler(allRequest, mockH)
 
       expect(updateFeatureControlValue).toHaveBeenCalledWith(
-        expect.objectContaining({ value: { default: [9] } }),
+        expect.objectContaining({
+          value: { default: [9] },
+          changeToValue: 'Value (all scopes): set to 9'
+        }),
         mockDb
       )
       expect(notifyFeatureControlUpdate).toHaveBeenCalledWith(

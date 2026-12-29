@@ -117,13 +117,21 @@ describe('helpers', () => {
 
   describe('deriveChangeUpdatedValue', () => {
     describe('string, number and boolean', () => {
-      it('should return "Value: old ➜ new" when both exist', () => {
+      it('names the default scope and shows old ➜ new', () => {
         expect(deriveChangeUpdatedValue('old', 'new', 'string')).toBe(
-          'Value: old ➜ new'
+          'Value (default): old ➜ new'
         )
-        expect(deriveChangeUpdatedValue(1, 2, 'number')).toBe('Value: 1 ➜ 2')
+        expect(deriveChangeUpdatedValue(1, 2, 'number')).toBe(
+          'Value (default): 1 ➜ 2'
+        )
         expect(deriveChangeUpdatedValue(false, true, 'boolean')).toBe(
-          'Value: false ➜ true'
+          'Value (default): false ➜ true'
+        )
+      })
+
+      it('names a specific scope', () => {
+        expect(deriveChangeUpdatedValue(1, 2, 'number', 'grant.woodland')).toBe(
+          'Value (grant.woodland): 1 ➜ 2'
         )
       })
     })
@@ -133,38 +141,49 @@ describe('helpers', () => {
         const oldVal = ['a']
         const newVal = ['b']
         expect(deriveChangeUpdatedValue(oldVal, newVal, 'list-string')).toBe(
-          'Value: added: b, removed: a'
+          'Value (default): added: b, removed: a'
         )
       })
 
       it('should handle only added in list types', () => {
         expect(deriveChangeUpdatedValue([], ['a'], 'list-string')).toBe(
-          'Value: added: a'
+          'Value (default): added: a'
         )
       })
 
       it('should handle only removed in list types', () => {
         expect(deriveChangeUpdatedValue(['a'], [], 'list-string')).toBe(
-          'Value: removed: a'
+          'Value (default): removed: a'
         )
       })
 
       it('should handle undefined/null oldValue in list types', () => {
         expect(deriveChangeUpdatedValue(undefined, ['a'], 'list-string')).toBe(
-          'Value: added: a'
+          'Value (default): added: a'
         )
         expect(deriveChangeUpdatedValue(null, ['a'], 'list-string')).toBe(
-          'Value: added: a'
+          'Value (default): added: a'
         )
       })
 
       it('should handle undefined/null newValue in list types', () => {
         expect(deriveChangeUpdatedValue(['a'], undefined, 'list-string')).toBe(
-          'Value: removed: a'
+          'Value (default): removed: a'
         )
         expect(deriveChangeUpdatedValue(['a'], null, 'list-string')).toBe(
-          'Value: removed: a'
+          'Value (default): removed: a'
         )
+      })
+    })
+
+    describe('all scopes', () => {
+      it('records the value it sets rather than a diff, so it is never empty', () => {
+        expect(deriveChangeUpdatedValue(2, 2, 'number', 'all')).toBe(
+          'Value (all scopes): set to 2'
+        )
+        expect(
+          deriveChangeUpdatedValue(['a'], ['a', 'b'], 'list-string', 'all')
+        ).toBe('Value (all scopes): set to a, b')
       })
     })
   })

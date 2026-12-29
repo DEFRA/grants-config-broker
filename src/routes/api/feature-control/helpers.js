@@ -60,13 +60,28 @@ export const deriveChangeUpdatedDefinition = (
  * @param {string} controlType - The type of the feature control (e.g., 'list-string', 'list-number').
  * @returns {string} A formatted string describing the change.
  */
-export const deriveChangeUpdatedValue = (oldValue, newValue, controlType) => {
-  if (controlType === 'list-string' || controlType === 'list-number') {
-    return `Value: ${deriveAddedRemoved(oldValue, newValue)}`
+export const deriveChangeUpdatedValue = (
+  oldValue,
+  newValue,
+  controlType,
+  scope = 'default'
+) => {
+  const isList = controlType === 'list-string' || controlType === 'list-number'
+
+  // 'all' collapses every scope to one value, so there is no single prior value
+  // to diff against — record the value it sets, which also keeps the entry from
+  // reading as empty when the default is unchanged.
+  if (scope === 'all') {
+    const setValue = isList ? (newValue ?? []).join(', ') : newValue
+    return `Value (all scopes): set to ${setValue}`
+  }
+
+  if (isList) {
+    return `Value (${scope}): ${deriveAddedRemoved(oldValue, newValue)}`
   }
 
   // otherwise is string, number or boolean
-  return `Value: ${oldValue} ➜ ${newValue}`
+  return `Value (${scope}): ${oldValue} ➜ ${newValue}`
 }
 
 /**
